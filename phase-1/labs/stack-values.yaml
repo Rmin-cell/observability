@@ -7,6 +7,7 @@ prometheus:
     # not only ones labelled with the Helm release.
     serviceMonitorSelectorNilUsesHelmValues: false
     ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
 
 alertmanager:
   enabled: true

@@ -1,0 +1,79 @@
+# Live task 3: deploy the blackbox-exporter and probe the student app.
+# Change the target URL to your app's in-cluster Service address.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: blackbox-exporter-config
+  namespace: default
+data:
+  config.yml: |
+    modules:
+      http_2xx:
+        prober: http
+        timeout: 5s
+        http:
+          preferred_ip_protocol: ip4
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blackbox-exporter
+  namespace: default
+  labels:
+    app.kubernetes.io/name: blackbox-exporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: blackbox-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: blackbox-exporter
+    spec:
+      containers:
+        - name: blackbox-exporter
+          image: prom/blackbox-exporter:v0.25.0
+          args: ["--config.file=/etc/blackbox_exporter/config.yml"]
+          ports:
+            - name: http
+              containerPort: 9115
+          volumeMounts:
+            - name: config
+              mountPath: /etc/blackbox_exporter
+      volumes:
+        - name: config
+          configMap:
+            name: blackbox-exporter-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blackbox-exporter
+  namespace: default
+spec:
+  selector:
+    app.kubernetes.io/name: blackbox-exporter
+  ports:
+    - name: http
+      port: 9115
+      targetPort: http
+---
+# Tells Prometheus to probe the student app through the exporter.
+# The result appears as probe_success, probe_duration_seconds,
+# and probe_http_status_code with job="blackbox-student-app".
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: student-app-blackbox
+  namespace: default
+spec:
+  jobName: blackbox-student-app
+  interval: 30s
+  module: http_2xx
+  prober:
+    url: blackbox-exporter.default.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static:
+        - http://student-app.default.svc.cluster.local

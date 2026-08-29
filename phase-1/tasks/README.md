@@ -1,10 +1,11 @@
 # Hamamooz phase 1 assignments
 
-These four assignments follow the path taught in the workshop:
+These five assignments follow the path taught in the workshop:
 
-`Django /metrics → Prometheus scrape → PromQL → Grafana`
+`Django /metrics → Prometheus scrape → PromQL → Grafana`, plus two exporters
+deployed by the students themselves.
 
-Tasks 1–2 are completed live with the instructor. Tasks 3–4 are homework.
+Tasks 1–3 are completed live with the instructor. Tasks 4–5 are homework.
 
 ## Assignment map
 
@@ -12,8 +13,9 @@ Tasks 1–2 are completed live with the instructor. Tasks 3–4 are homework.
 |---|---|---|---|
 | 1 | Install and map the stack | **Live** | A working Prometheus + Grafana stack and a component map |
 | 2 | Expose `/metrics` | **Live** | A healthy scrape of the student Django app |
-| 3 | Query and record | **Homework** | Four PromQL queries and one working recording rule |
-| 4 | Whitebox monitoring | **Homework** | A custom counter and gauge born in the student's own code |
+| 3 | Deploy the blackbox exporter | **Live** | An outside view of the app as `probe_*` metrics |
+| 4 | Query and record | **Homework** | Four PromQL queries and one working recording rule |
+| 5 | Whitebox monitoring | **Homework** | A custom counter and gauge born in the student's own code |
 
 ## Live assignments
 
@@ -53,12 +55,29 @@ Students must provide:
 The task is complete when a stored sample in Prometheus came from the
 student's own application.
 
+### 3. Deploy the blackbox exporter
+
+Apply [`../labs/blackbox-exporter.yaml`](../labs/blackbox-exporter.yaml),
+pointing the `Probe` target at the in-cluster URL of the student app. This is
+the students' first self-deployed exporter: the exporter probes from the
+outside, so it sees only what a client sees.
+
+Students must provide:
+
+- The exporter pod running and the blackbox target showing `up == 1`.
+- `probe_success == 1` for the student app in Prometheus.
+- One sentence on what blackbox monitoring sees that whitebox cannot, and one
+  thing whitebox sees that blackbox cannot.
+
+The task is complete when a failing or healthy app changes `probe_success`
+without any change inside the application code.
+
 ## Homework assignments
 
 Homework should be completed independently after the live path works.
 Students submit reproducible evidence rather than only screenshots.
 
-### 3. Query and record
+### 4. Query and record
 
 Write four queries against the metrics the app already exposes—one gauge, one
 counter as a rate, one histogram percentile, and one filtered by a label. Then
@@ -75,7 +94,7 @@ Students must submit:
 The homework is accepted when units and legends are correct, the recorded
 metric is queryable, and no user IDs or raw paths are used as labels.
 
-### 4. Whitebox monitoring
+### 5. Whitebox monitoring
 
 An exporter translates state into metrics. In this homework the exporter is
 the student's own application: add one `Counter` and one `Gauge` with
@@ -111,5 +130,7 @@ current state, and all labels stay bounded.
 1. Confirm the application itself returns `/metrics`.
 2. Confirm the Service labels and named port match the `ServiceMonitor`.
 3. Query `up` and inspect the Prometheus targets page.
-4. Run the query directly against the Prometheus web UI.
-5. Check the `PrometheusRule` status and the operator logs.
+4. For probes, curl the exporter directly:
+   `/probe?module=http_2xx&target=<in-cluster-url>`.
+5. Run the query directly against the Prometheus web UI.
+6. Check the `PrometheusRule` status and the operator logs.

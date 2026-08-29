@@ -8,24 +8,67 @@
 </head>
 <body>
   <main class="deck" aria-label="Observability Phase 1 slideshow">
-    <section class="slide center cover active" id="slide-1" role="group" aria-roledescription="slide" aria-label="1 of 23">
+    <section class="slide center cover active" id="slide-1" role="group" aria-roledescription="slide" aria-label="1 of 33">
       <p class="eyebrow">Hamamooz · Observability phase 1</p>
       <h1>See what your system is doing</h1>
-      <p class="lede muted">Observability → metrics → Prometheus → Grafana</p>
+      <p class="lede muted">Theory → metrics → Prometheus → Grafana → your first exporters</p>
     </section>
 
-    <section class="slide wide text-stage" id="slide-2" role="group" aria-roledescription="slide" aria-label="2 of 23">
+    <section class="slide wide" id="slide-2" role="group" aria-roledescription="slide" aria-label="2 of 33">
+      <p class="eyebrow">The roadmap</p>
+      <h2>Three phases, one path from metrics to action</h2>
+      <div class="columns three rule">
+        <div>
+          <h3 class="success">Phase 1 · today</h3>
+          <p class="lede muted">Foundations and the metrics path</p>
+          <ul class="big-list">
+            <li>Observability, availability, reliability</li>
+            <li>Logs, metrics, and a taste of traces</li>
+            <li>Prometheus + Grafana, PromQL, recording rules</li>
+            <li>Expose <strong>/metrics</strong>, deploy exporters</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Phase 2</h3>
+          <p class="lede muted">Scale the same path</p>
+          <ul class="big-list">
+            <li>VictoriaMetrics replaces Prometheus storage</li>
+            <li>VMAgent collects and ships your app metrics</li>
+            <li>PromQL and MetricsQL in depth</li>
+            <li>Dashboards and a first alert rule</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Phase 3</h3>
+          <p class="lede muted">Act on everything you measure</p>
+          <ul class="big-list">
+            <li>Alerting with VMAlert and Alertmanager</li>
+            <li>Logs: deploy Loki and build a pipeline</li>
+            <li>Traces end to end</li>
+          </ul>
+        </div>
+      </div>
+      <p class="lede rule">Every phase builds on the one before it. Phase 1 is the vocabulary; nothing here is skipped later.</p>
+    </section>
+
+    <section class="slide wide text-stage" id="slide-3" role="group" aria-roledescription="slide" aria-label="3 of 33">
       <p class="eyebrow">Today’s outcome</p>
-      <h2>You will build the first half of the metrics path</h2>
+      <h2>First the theory, then your own cluster</h2>
       <div class="sentence-stack">
-        <p><strong>Explain</strong> what observability is and why it matters.</p>
-        <p><strong>Expose</strong> a trustworthy <strong>/metrics</strong> endpoint from your Django app.</p>
-        <p><strong>Query</strong> gauges, counters, histograms, and labels in Prometheus.</p>
-        <p><strong>Visualize</strong> the result in Grafana.</p>
+        <p><strong>Explain</strong> observability, availability, and reliability—and when each signal helps.</p>
+        <p><strong>Understand</strong> how Prometheus pulls, stores, and answers queries about metrics.</p>
+        <p><strong>Expose</strong> a trustworthy <strong>/metrics</strong> endpoint from your Django app on Kubernetes.</p>
+        <p><strong>Deploy</strong> two exporters—blackbox and whitebox—and query them in Grafana.</p>
       </div>
     </section>
 
-    <section class="slide" id="slide-3" role="group" aria-roledescription="slide" aria-label="3 of 23">
+    <section class="slide center" id="slide-4" role="group" aria-roledescription="slide" aria-label="4 of 33">
+      <p class="eyebrow">Part 1 of 2</p>
+      <h1>Theory</h1>
+      <p class="lede muted">Concepts first—everything after this is easier because of these six slides</p>
+    </section>
+
+    <section class="slide" id="slide-5" role="group" aria-roledescription="slide" aria-label="5 of 33">
       <p class="eyebrow">Definition</p>
       <h2>Observability is asking new questions from the outside</h2>
       <p class="lede">A system is observable when its outputs let you explain what it is doing—without shipping new code or logging into a machine.</p>
@@ -37,7 +80,7 @@
       <aside class="sources">Source: <a href="https://opentelemetry.io/docs/concepts/observability-primer/">OpenTelemetry observability primer</a></aside>
     </section>
 
-    <section class="slide" id="slide-4" role="group" aria-roledescription="slide" aria-label="4 of 23">
+    <section class="slide" id="slide-6" role="group" aria-roledescription="slide" aria-label="6 of 33">
       <p class="eyebrow">Two words people confuse</p>
       <h2>Availability is reachable; reliability is correct</h2>
       <div class="compare">
@@ -63,7 +106,7 @@
       <aside class="sources">Source: <a href="https://sre.google/sre-book/service-level-objectives/">Google SRE, Service Level Objectives</a></aside>
     </section>
 
-    <section class="slide wide text-stage" id="slide-5" role="group" aria-roledescription="slide" aria-label="5 of 23">
+    <section class="slide wide text-stage" id="slide-7" role="group" aria-roledescription="slide" aria-label="7 of 33">
       <p class="eyebrow">Why it matters</p>
       <h2>Incidents ask questions you never prepared</h2>
       <div class="sentence-stack compact">
@@ -74,9 +117,48 @@
       <p class="lede">You cannot fix what you cannot see, and you cannot see what you never measured.</p>
     </section>
 
-    <section class="slide" id="slide-6" role="group" aria-roledescription="slide" aria-label="6 of 23">
-      <p class="eyebrow">Two signals</p>
-      <h2>Logs and metrics answer different questions</h2>
+    <section class="slide" id="slide-8" role="group" aria-roledescription="slide" aria-label="8 of 33">
+      <p class="eyebrow">What to measure</p>
+      <h2>Start from the four golden signals</h2>
+      <div class="metric-line"><code>Latency</code><span>How long do requests take—and how long do the failed ones take?</span></div>
+      <div class="metric-line"><code>Traffic</code><span>How much demand is the system serving right now?</span></div>
+      <div class="metric-line"><code>Errors</code><span>What fraction of requests is failing?</span></div>
+      <div class="metric-line"><code>Saturation</code><span>How close to capacity is your constrained resource?</span></div>
+      <p class="lede rule">Every dashboard and alert in this course answers one of these four.</p>
+      <aside class="sources">Source: <a href="https://sre.google/sre-book/monitoring-distributed-systems/">Google SRE, the four golden signals</a></aside>
+    </section>
+
+    <section class="slide" id="slide-9" role="group" aria-roledescription="slide" aria-label="9 of 33">
+      <p class="eyebrow">The signals</p>
+      <h2>Logs, metrics, and traces answer different questions</h2>
+      <div class="metric-line"><code>Metrics</code><span>Numbers over time · <strong>is something wrong?</strong> · today’s signal</span></div>
+      <div class="metric-line"><code>Logs</code><span>One detailed record per event · <strong>what exactly happened?</strong></span></div>
+      <div class="metric-line"><code>Traces</code><span>One request followed across services · <strong>where did the time go?</strong> · a taste now, depth in phase 3</span></div>
+      <p class="lede rule">Used together: metrics find the problem, traces localize it, logs explain it.</p>
+      <aside class="sources">Source: <a href="https://opentelemetry.io/docs/concepts/signals/">OpenTelemetry signals</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-10" role="group" aria-roledescription="slide" aria-label="10 of 33">
+      <p class="eyebrow">A first look at traces</p>
+      <h2>A trace is one request’s journey, recorded as spans</h2>
+      <div class="code-wrap"><pre data-copy><code>GET /items  ·  total 88ms  ·  trace_id a3f9c1
+├── ingress-gateway          span  3ms
+└── django.view items_list   span 85ms
+    ├── auth.middleware      span  2ms
+    ├── postgres SELECT      span 61ms  ← here is your latency
+    └── cache.get            span  4ms</code></pre></div>
+      <ul class="big-list rule">
+        <li>Each bar is a <span class="term">span</span>: an operation with a start, a duration, and a trace ID.</li>
+        <li>Spans nest—one request becomes a tree you can walk top-down.</li>
+        <li>The <span class="term">trace ID</span> is the link: the same ID in logs from every service that handled the request.</li>
+      </ul>
+      <p class="lede">Phase 1 stays with metrics. Phase 3 instruments this journey properly.</p>
+      <aside class="sources">Source: <a href="https://opentelemetry.io/docs/concepts/signals/traces/">OpenTelemetry traces</a></aside>
+    </section>
+
+    <section class="slide" id="slide-11" role="group" aria-roledescription="slide" aria-label="11 of 33">
+      <p class="eyebrow">Two signals up close</p>
+      <h2>Logs and metrics cost and pay differently</h2>
       <div class="compare">
         <div class="side">
           <h3>Logs</h3>
@@ -96,11 +178,11 @@
           </ul>
         </div>
       </div>
-      <p class="lede rule">Metrics tell you that something is wrong. Logs tell you what exactly happened. We add logs and traces in phase 3.</p>
+      <p class="lede rule">Metrics tell you that something is wrong. Logs tell you what exactly happened.</p>
       <aside class="sources">Source: <a href="https://opentelemetry.io/docs/concepts/signals/">OpenTelemetry signals</a></aside>
     </section>
 
-    <section class="slide wide" id="slide-7" role="group" aria-roledescription="slide" aria-label="7 of 23">
+    <section class="slide wide" id="slide-12" role="group" aria-roledescription="slide" aria-label="12 of 33">
       <p class="eyebrow">The toolchain</p>
       <h2>Prometheus collects and stores; Grafana shows</h2>
       <div class="pipeline" aria-label="Prometheus and Grafana pipeline">
@@ -115,7 +197,7 @@
       <aside class="sources">Source: <a href="https://prometheus.io/docs/introduction/overview/">Prometheus overview</a></aside>
     </section>
 
-    <section class="slide" id="slide-8" role="group" aria-roledescription="slide" aria-label="8 of 23">
+    <section class="slide" id="slide-13" role="group" aria-roledescription="slide" aria-label="13 of 33">
       <p class="eyebrow">The pull model</p>
       <h2>Prometheus fetches; your app just serves</h2>
       <div class="metric-line"><code>/metrics</code><span>A plain HTTP endpoint serving text</span></div>
@@ -125,70 +207,7 @@
       <aside class="sources">Source: <a href="https://prometheus.io/docs/concepts/data_model/">Prometheus data model</a></aside>
     </section>
 
-    <section class="slide wide" id="slide-9" role="group" aria-roledescription="slide" aria-label="9 of 23">
-      <p class="eyebrow">Run it</p>
-      <h2>Install the stack once</h2>
-      <div class="code-wrap"><pre data-copy><code>helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-helm repo update
-
-helm upgrade --install kps prometheus-community/kube-prometheus-stack \
-  --version 88.6.1 \
-  --namespace monitoring \
-  --create-namespace \
-  --values phase-1/labs/stack-values.yaml
-
-kubectl get pods -n monitoring --watch</code></pre></div>
-      <p class="muted">Wait until every workload is Running or Completed before continuing.</p>
-      <aside class="sources">Source: <a href="https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack">kube-prometheus-stack chart</a></aside>
-    </section>
-
-    <section class="slide" id="slide-10" role="group" aria-roledescription="slide" aria-label="10 of 23">
-      <p class="task-label">Live task 1 · Install and map</p>
-      <h2>Name every component and its one job</h2>
-      <div class="task-grid rule">
-        <div>
-          <h3>Do</h3>
-          <ul><li>Install chart version 88.6.1.</li><li>List pods, Services, and the custom resources the operator created.</li><li>Classify each component: collect, store, query, or visualize.</li></ul>
-        </div>
-        <div>
-          <h3>Evidence / acceptance</h3>
-          <ul><li>All workloads are ready.</li><li>Your map includes Prometheus, Grafana, Alertmanager, node-exporter, kube-state-metrics, and the operator.</li><li>You can name where a metric comes from and where it goes next.</li></ul>
-          <h3 class="rule">If stuck</h3>
-          <ul><li><span class="term">kubectl get events -n monitoring --sort-by=.lastTimestamp</span></li><li>Check image pulls and available CPU/memory.</li></ul>
-        </div>
-      </div>
-    </section>
-
-    <section class="slide wide" id="slide-11" role="group" aria-roledescription="slide" aria-label="11 of 23">
-      <p class="eyebrow">Instrumentation</p>
-      <h2>Expose /metrics from Django with three small changes</h2>
-      <div class="code-wrap"><pre data-copy><code>python -m pip install django-prometheus
-# settings.py
-INSTALLED_APPS = ["django_prometheus", *INSTALLED_APPS]
-MIDDLEWARE = [
-    "django_prometheus.middleware.PrometheusBeforeMiddleware",
-    *MIDDLEWARE,
-    "django_prometheus.middleware.PrometheusAfterMiddleware",
-]
-# urls.py
-urlpatterns = [
-    path("", include("django_prometheus.urls")),
-    # existing routes...
-]</code></pre></div>
-      <p class="muted">This reserves <span class="term">GET /metrics</span> and exports request, response, database, and process metrics.</p>
-      <aside class="sources">Source: <a href="https://github.com/django-commons/django-prometheus">django-prometheus quickstart</a></aside>
-    </section>
-
-    <section class="slide" id="slide-12" role="group" aria-roledescription="slide" aria-label="12 of 23">
-      <p class="task-label">Live task 2 · Expose and connect</p>
-      <h2>Put your app’s metric in Prometheus</h2>
-      <div class="task-grid rule">
-        <div><h3>Do</h3><ul><li>Follow <span class="term">labs/django-instrumentation.md</span> to expose <span class="term">/metrics</span>.</li><li>Verify locally with <span class="term">curl</span>, then rebuild and deploy.</li><li>Apply <span class="term">app-monitoring.yaml</span> to create the ServiceMonitor.</li></ul></div>
-        <div><h3>Evidence / acceptance</h3><ul><li>The pod endpoint returns HTTP 200 text format.</li><li>Your target shows <span class="term">up == 1</span> in Prometheus.</li><li>A Django metric returns data in the query box.</li></ul><h3 class="rule">If stuck</h3><ul><li>Check Service labels and the named port.</li><li>Exec into a pod and curl <span class="term">/metrics</span>.</li><li>Query <span class="term">up</span> before anything else.</li></ul></div>
-      </div>
-    </section>
-
-    <section class="slide" id="slide-13" role="group" aria-roledescription="slide" aria-label="13 of 23">
+    <section class="slide" id="slide-14" role="group" aria-roledescription="slide" aria-label="14 of 33">
       <p class="eyebrow">Metric types</p>
       <h2>Choose a type that matches how the value moves</h2>
       <div class="metric-line"><code>Counter</code><span>Only increases · requests, errors, completed jobs</span></div>
@@ -198,7 +217,7 @@ urlpatterns = [
       <aside class="sources">Source: <a href="https://prometheus.io/docs/concepts/metric_types/">Prometheus metric types</a></aside>
     </section>
 
-    <section class="slide" id="slide-14" role="group" aria-roledescription="slide" aria-label="14 of 23">
+    <section class="slide" id="slide-15" role="group" aria-roledescription="slide" aria-label="15 of 33">
       <p class="eyebrow">Labels</p>
       <h2>Every label combination becomes a time series</h2>
       <div class="columns rule">
@@ -209,7 +228,7 @@ urlpatterns = [
       <aside class="sources">Source: <a href="https://prometheus.io/docs/practices/naming/">Prometheus metric and label naming</a></aside>
     </section>
 
-    <section class="slide wide" id="slide-15" role="group" aria-roledescription="slide" aria-label="15 of 23">
+    <section class="slide wide" id="slide-16" role="group" aria-roledescription="slide" aria-label="16 of 33">
       <p class="eyebrow">PromQL mental model</p>
       <h2>A selector returns time series</h2>
       <div class="code-wrap"><pre data-copy><code># One metric family
@@ -227,7 +246,7 @@ sum by (status) (django_http_responses_total_by_status_total)</code></pre></div>
       <aside class="sources">Source: <a href="https://prometheus.io/docs/prometheus/latest/querying/basics/">PromQL basics</a></aside>
     </section>
 
-    <section class="slide wide" id="slide-16" role="group" aria-roledescription="slide" aria-label="16 of 23">
+    <section class="slide wide" id="slide-17" role="group" aria-roledescription="slide" aria-label="17 of 33">
       <p class="eyebrow">Rates and ratios</p>
       <h2>Counters become useful after <span class="term">rate()</span></h2>
       <div class="code-wrap"><pre data-copy><code># Responses per second by status
@@ -242,7 +261,7 @@ clamp_min(sum(rate(django_http_responses_total_by_status_total[5m])), 1)</code><
       <p class="muted">Use a longer range when traffic is sparse. A rate over too few samples is noise.</p>
     </section>
 
-    <section class="slide wide" id="slide-17" role="group" aria-roledescription="slide" aria-label="17 of 23">
+    <section class="slide wide" id="slide-18" role="group" aria-roledescription="slide" aria-label="18 of 33">
       <p class="eyebrow">Latency</p>
       <h2>Histograms make fleet-wide percentiles possible</h2>
       <div class="code-wrap"><pre data-copy><code>histogram_quantile(
@@ -257,7 +276,7 @@ clamp_min(sum(rate(django_http_responses_total_by_status_total[5m])), 1)</code><
       <aside class="sources">Source: <a href="https://prometheus.io/docs/practices/histograms/">Prometheus histograms and summaries</a></aside>
     </section>
 
-    <section class="slide wide" id="slide-18" role="group" aria-roledescription="slide" aria-label="18 of 23">
+    <section class="slide wide" id="slide-19" role="group" aria-roledescription="slide" aria-label="19 of 33">
       <p class="eyebrow">Recording rules</p>
       <h2>Precompute an expression into a new metric</h2>
       <div class="visual-split">
@@ -280,7 +299,122 @@ clamp_min(sum(rate(django_http_responses_total_by_status_total[5m])), 1)</code><
       <aside class="sources">Source: <a href="https://prometheus.io/docs/prometheus/latest/configuration/recording_rules/">Prometheus recording rules</a></aside>
     </section>
 
-    <section class="slide wide" id="slide-19" role="group" aria-roledescription="slide" aria-label="19 of 23">
+    <section class="slide" id="slide-20" role="group" aria-roledescription="slide" aria-label="20 of 33">
+      <p class="eyebrow">Exporters</p>
+      <h2>An exporter translates state into metrics</h2>
+      <p class="lede">It reads something that does not already expose Prometheus metrics, then serves a text endpoint that Prometheus can scrape.</p>
+      <div class="compare rule">
+        <div class="side">
+          <h3>Whitebox</h3>
+          <ul class="big-list">
+            <li>The app exposes its own internals</li>
+            <li>You own the code, you add the signal</li>
+            <li>Queues, business events, cache hits</li>
+          </ul>
+        </div>
+        <div class="vs">/</div>
+        <div class="side">
+          <h3>Blackbox</h3>
+          <ul class="big-list">
+            <li>You probe from the outside</li>
+            <li>Measures only what a client sees</li>
+            <li>Is it up, how fast, which status</li>
+          </ul>
+        </div>
+      </div>
+      <aside class="sources">Source: <a href="https://prometheus.io/docs/instrumenting/exporters/">Prometheus exporters and integrations</a></aside>
+    </section>
+
+    <section class="slide" id="slide-21" role="group" aria-roledescription="slide" aria-label="21 of 33">
+      <p class="eyebrow">Exporters already in your cluster</p>
+      <h2>Different targets answer different questions</h2>
+      <div class="metric-line"><code>node-exporter</code><span>Whitebox for Linux—<strong>node_cpu_seconds_total</strong>: is the node busy?</span></div>
+      <div class="metric-line"><code>kube-state-metrics</code><span>Whitebox for Kubernetes objects—<strong>kube_deployment_status_replicas_available</strong>: did desired state happen?</span></div>
+      <div class="metric-line"><code>blackbox-exporter</code><span>Blackbox—<strong>probe_success</strong>: can a client reach my app? You deploy it today.</span></div>
+      <p class="lede rule">An exporter sees its source. It does not magically understand your business.</p>
+    </section>
+
+    <section class="slide" id="slide-22" role="group" aria-roledescription="slide" aria-label="22 of 33">
+      <p class="eyebrow">Four sources people mix up</p>
+      <h2>Kubelet, cAdvisor, metrics-server, kube-state-metrics</h2>
+      <div class="metric-line"><code>kubelet</code><span>The agent on every node · serves node and runtime state at <strong>:10250/metrics</strong> · scraped by Prometheus</span></div>
+      <div class="metric-line"><code>cAdvisor</code><span>Embedded in the kubelet · per-container CPU, memory, network (<strong>container_*</strong>) · resource <em>usage</em></span></div>
+      <div class="metric-line"><code>metrics-server</code><span>Aggregator for <strong>kubectl top</strong> and the HPA · keeps only the latest values · not a store, not for dashboards</span></div>
+      <div class="metric-line"><code>kube-state-metrics</code><span>Watches the API server · replicas, pending pods, requests and limits · object <em>truth</em>, not usage</span></div>
+      <p class="lede rule">Usage numbers come from kubelet and cAdvisor. Object state comes from kube-state-metrics. metrics-server feeds autoscaling, not Grafana.</p>
+      <aside class="sources">Sources: <a href="https://github.com/kubernetes/kube-state-metrics">kube-state-metrics</a> · <a href="https://github.com/kubernetes-sigs/metrics-server">metrics-server</a></aside>
+    </section>
+
+    <section class="slide center" id="slide-23" role="group" aria-roledescription="slide" aria-label="23 of 33">
+      <p class="eyebrow">Part 2 of 2</p>
+      <h1>Hands on</h1>
+      <p class="lede muted">Kubernetes: install the stack, expose /metrics, deploy exporters</p>
+    </section>
+
+    <section class="slide wide" id="slide-24" role="group" aria-roledescription="slide" aria-label="24 of 33">
+      <p class="eyebrow">Run it</p>
+      <h2>Install the stack once</h2>
+      <div class="code-wrap"><pre data-copy><code>helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update
+
+helm upgrade --install kps prometheus-community/kube-prometheus-stack \
+  --version 88.6.1 \
+  --namespace monitoring \
+  --create-namespace \
+  --values phase-1/labs/stack-values.yaml
+
+kubectl get pods -n monitoring --watch</code></pre></div>
+      <p class="muted">Wait until every workload is Running or Completed before continuing.</p>
+      <aside class="sources">Source: <a href="https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack">kube-prometheus-stack chart</a></aside>
+    </section>
+
+    <section class="slide" id="slide-25" role="group" aria-roledescription="slide" aria-label="25 of 33">
+      <p class="task-label">Live task 1 · Install and map</p>
+      <h2>Name every component and its one job</h2>
+      <div class="task-grid rule">
+        <div>
+          <h3>Do</h3>
+          <ul><li>Install chart version 88.6.1.</li><li>List pods, Services, and the custom resources the operator created.</li><li>Classify each component: collect, store, query, or visualize.</li></ul>
+        </div>
+        <div>
+          <h3>Evidence / acceptance</h3>
+          <ul><li>All workloads are ready.</li><li>Your map includes Prometheus, Grafana, Alertmanager, node-exporter, kube-state-metrics, and the operator.</li><li>You can name where a metric comes from and where it goes next.</li></ul>
+          <h3 class="rule">If stuck</h3>
+          <ul><li><span class="term">kubectl get events -n monitoring --sort-by=.lastTimestamp</span></li><li>Check image pulls and available CPU/memory.</li></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide wide" id="slide-26" role="group" aria-roledescription="slide" aria-label="26 of 33">
+      <p class="eyebrow">Instrumentation</p>
+      <h2>Expose /metrics from Django with three small changes</h2>
+      <div class="code-wrap"><pre data-copy><code>python -m pip install django-prometheus
+# settings.py
+INSTALLED_APPS = ["django_prometheus", *INSTALLED_APPS]
+MIDDLEWARE = [
+    "django_prometheus.middleware.PrometheusBeforeMiddleware",
+    *MIDDLEWARE,
+    "django_prometheus.middleware.PrometheusAfterMiddleware",
+]
+# urls.py
+urlpatterns = [
+    path("", include("django_prometheus.urls")),
+    # existing routes...
+]</code></pre></div>
+      <p class="muted">This reserves <span class="term">GET /metrics</span> and exports request, response, database, and process metrics.</p>
+      <aside class="sources">Source: <a href="https://github.com/django-commons/django-prometheus">django-prometheus quickstart</a></aside>
+    </section>
+
+    <section class="slide" id="slide-27" role="group" aria-roledescription="slide" aria-label="27 of 33">
+      <p class="task-label">Live task 2 · Expose and connect</p>
+      <h2>Put your app’s metric in Prometheus</h2>
+      <div class="task-grid rule">
+        <div><h3>Do</h3><ul><li>Follow <span class="term">labs/django-instrumentation.md</span> to expose <span class="term">/metrics</span>.</li><li>Verify locally with <span class="term">curl</span>, then rebuild and deploy.</li><li>Apply <span class="term">app-monitoring.yaml</span> to create the ServiceMonitor.</li></ul></div>
+        <div><h3>Evidence / acceptance</h3><ul><li>The pod endpoint returns HTTP 200 text format.</li><li>Your target shows <span class="term">up == 1</span> in Prometheus.</li><li>A Django metric returns data in the query box.</li></ul><h3 class="rule">If stuck</h3><ul><li>Check Service labels and the named port.</li><li>Exec into a pod and curl <span class="term">/metrics</span>.</li><li>Query <span class="term">up</span> before anything else.</li></ul></div>
+      </div>
+    </section>
+
+    <section class="slide wide" id="slide-28" role="group" aria-roledescription="slide" aria-label="28 of 33">
       <p class="eyebrow">Grafana</p>
       <h2>The chart already connects Grafana to Prometheus</h2>
       <div class="code-wrap"><pre data-copy><code># Open Grafana
@@ -296,8 +430,45 @@ kubectl -n monitoring get secret kps-grafana \
       <aside class="sources">Source: <a href="https://grafana.com/docs/grafana/latest/datasources/prometheus/">Grafana and Prometheus</a></aside>
     </section>
 
-    <section class="slide" id="slide-20" role="group" aria-roledescription="slide" aria-label="20 of 23">
-      <p class="task-label">Homework 3 · Query and record</p>
+    <section class="slide wide" id="slide-29" role="group" aria-roledescription="slide" aria-label="29 of 33">
+      <p class="eyebrow">Blackbox monitoring</p>
+      <h2>Deploy the blackbox-exporter and probe your app</h2>
+      <div class="visual-split">
+        <div class="sentence-stack compact">
+          <p><strong>The exporter</strong> is a small HTTP service with probe modules.</p>
+          <p><strong>A Probe resource</strong> tells Prometheus what to probe and through which module.</p>
+          <p><strong>The result</strong> lands as normal metrics: <span class="term">probe_success</span>, <span class="term">probe_duration_seconds</span>, <span class="term">probe_http_status_code</span>.</p>
+        </div>
+        <div class="code-wrap"><pre data-copy><code>apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: student-app-blackbox
+spec:
+  jobName: blackbox-student-app
+  interval: 30s
+  module: http_2xx
+  prober:
+    url: blackbox-exporter.default.svc:9115
+  targets:
+    staticConfig:
+      static:
+        - http://student-app.default.svc.cluster.local</code></pre></div>
+      </div>
+      <p class="muted">The full manifest—Deployment, ConfigMap, Service, Probe—is <span class="term">labs/blackbox-exporter.yaml</span>.</p>
+      <aside class="sources">Source: <a href="https://github.com/prometheus/blackbox_exporter">blackbox_exporter</a></aside>
+    </section>
+
+    <section class="slide" id="slide-30" role="group" aria-roledescription="slide" aria-label="30 of 33">
+      <p class="task-label">Live task 3 · Deploy an exporter</p>
+      <h2>Probe your app from the outside</h2>
+      <div class="task-grid rule">
+        <div><h3>Do</h3><ul><li>Apply <span class="term">labs/blackbox-exporter.yaml</span>.</li><li>Wait for the exporter pod, then check the Prometheus targets page.</li><li>Query <span class="term">probe_success</span> and <span class="term">probe_duration_seconds</span>.</li></ul></div>
+        <div><h3>Evidence / acceptance</h3><ul><li>The blackbox target shows <span class="term">up == 1</span>.</li><li><span class="term">probe_success == 1</span> for your app.</li><li>You can explain what blackbox sees that whitebox cannot.</li></ul><h3 class="rule">If stuck</h3><ul><li>Curl the exporter directly: <span class="term">/probe?module=http_2xx&amp;target=...</span></li><li>Check the in-cluster URL of your app Service.</li><li>Look at the exporter pod logs.</li></ul></div>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-31" role="group" aria-roledescription="slide" aria-label="31 of 33">
+      <p class="task-label">Homework 4 · Query and record</p>
       <h2>Four questions, one recording rule, one panel</h2>
       <div class="task-grid rule">
         <div><h3>Build</h3><ul><li>One query for a gauge.</li><li>One for a counter as a rate.</li><li>One for a histogram percentile.</li><li>One that filters by a label.</li><li>One recording rule in <span class="term">app-monitoring.yaml</span>.</li></ul></div>
@@ -305,21 +476,8 @@ kubectl -n monitoring get secret kps-grafana \
       </div>
     </section>
 
-    <section class="slide" id="slide-21" role="group" aria-roledescription="slide" aria-label="21 of 23">
-      <p class="eyebrow">Exporters</p>
-      <h2>An exporter translates state into metrics</h2>
-      <p class="lede">It reads something that does not already expose Prometheus metrics, then serves a text endpoint that Prometheus can scrape.</p>
-      <div class="columns three rule">
-        <div><h3>node-exporter</h3><p class="lede muted">Linux kernel and host resources</p></div>
-        <div><h3>kube-state-metrics</h3><p class="lede muted">Kubernetes API object state</p></div>
-        <div><h3>Your Django app</h3><p class="lede muted">Whitebox—instrumented directly because you own the code</p></div>
-      </div>
-      <p class="lede rule"><span class="task-accent">Whitebox</span> means the app exposes its own internals. <span class="task-accent">Blackbox</span> means you probe from the outside and measure only what a client sees.</p>
-      <aside class="sources">Source: <a href="https://prometheus.io/docs/instrumenting/exporters/">Prometheus exporters and integrations</a></aside>
-    </section>
-
-    <section class="slide" id="slide-22" role="group" aria-roledescription="slide" aria-label="22 of 23">
-      <p class="task-label">Homework 4 · Whitebox monitoring</p>
+    <section class="slide" id="slide-32" role="group" aria-roledescription="slide" aria-label="32 of 33">
+      <p class="task-label">Homework 5 · Whitebox monitoring</p>
       <h2>Measure something only your code knows</h2>
       <div class="task-grid rule">
         <div><h3>Do</h3><ul><li>Add one custom Counter and one Gauge with <span class="term">prometheus_client</span>.</li><li>Change the counter only after a real business action succeeds.</li><li>Query both series in Prometheus.</li><li>Add one panel for one of them.</li></ul></div>
@@ -327,7 +485,7 @@ kubectl -n monitoring get secret kps-grafana \
       </div>
     </section>
 
-    <section class="slide center" id="slide-23" role="group" aria-roledescription="slide" aria-label="23 of 23">
+    <section class="slide center" id="slide-33" role="group" aria-roledescription="slide" aria-label="33 of 33">
       <p class="eyebrow">You built the first half</p>
       <h2>Instrument, expose, scrape, store, query, visualize</h2>
       <div class="pipeline" aria-label="Completed workshop pipeline">
@@ -338,7 +496,7 @@ kubectl -n monitoring get secret kps-grafana \
         <div class="node">query</div><span class="arrow">→</span>
         <div class="node">visualize</div>
       </div>
-      <p class="lede">Phase 2 rebuilds this path with VictoriaMetrics, then adds alerting, logs, and traces.</p>
+      <p class="lede">Phase 2 scales this path with VictoriaMetrics and adds alerting. Phase 3 brings logs with Loki and traces end to end.</p>
     </section>
   </main>
 
@@ -346,7 +504,7 @@ kubectl -n monitoring get secret kps-grafana \
   <p class="hint" aria-hidden="true">← → navigate · F fullscreen</p>
   <nav class="chrome" aria-label="Slide controls">
     <button class="nav-button" id="previous" type="button" aria-label="Previous slide">←</button>
-    <output class="counter" id="counter" aria-live="polite">01 / 23</output>
+    <output class="counter" id="counter" aria-live="polite">01 / 33</output>
     <button class="nav-button" id="next" type="button" aria-label="Next slide">→</button>
     <button class="nav-button" id="fullscreen" type="button" aria-label="Toggle fullscreen">⛶</button>
   </nav>
@@ -411,7 +569,7 @@ kubectl -n monitoring get secret kps-grafana \
 
     function highlightCode(text) {
       const escaped = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-      const tokens = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[^\n]*|--[\w-]+|\b(?:apiVersion|kind|metadata|namespace|spec|selector|matchLabels|endpoints|port|path|interval|groups|rules|record|expr|for|labels|severity|from|import|Counter|Gauge|INSTALLED_APPS|MIDDLEWARE|urlpatterns|sum|rate|increase|histogram_quantile|clamp_min|helm|kubectl|python|curl|base64)\b|\b\d+(?:\.\d+)?(?:ms|s|m|h)?\b|\/[\w./-]+)/g;
+      const tokens = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[^\n]*|--[\w-]+|\b(?:apiVersion|kind|metadata|namespace|spec|selector|matchLabels|endpoints|port|path|interval|groups|rules|record|expr|module|prober|targets|jobName|staticConfig|for|labels|severity|from|import|Counter|Gauge|INSTALLED_APPS|MIDDLEWARE|urlpatterns|sum|rate|increase|histogram_quantile|clamp_min|helm|kubectl|python|curl|base64)\b|\b\d+(?:\.\d+)?(?:ms|s|m|h)?\b|\/[\w./-]+)/g;
       return escaped.replace(tokens, token => {
         const type = token.startsWith('#') ? 'comment'
           : /^['"]/.test(token) ? 'string'

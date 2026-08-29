@@ -26,13 +26,19 @@ not a lesson.
 
 Reference: [Google SRE, Service Level Objectives](https://sre.google/sre-book/service-level-objectives/)
 
-## 3. Logs and metrics
+## 3. Logs, metrics, and a first look at traces
 
-Compare the two signals: logs are detailed per-event records, metrics are
-cheap numeric aggregates over time. Show when each one is the right tool and
-name the phase 3 signals (logs pipelines, traces) without teaching them yet.
+Compare the two signals students will handle today: logs are detailed
+per-event records, metrics are cheap numeric aggregates over time. Then give
+traces one honest slide: a trace follows a single request as a tree of spans,
+the trace ID links logs across services, and phase 3 teaches it properly.
+Name what each signal answers—metrics find the problem, traces localize it,
+logs explain it.
 
-Reference: [OpenTelemetry signals](https://opentelemetry.io/docs/concepts/signals/)
+References:
+
+- [OpenTelemetry signals](https://opentelemetry.io/docs/concepts/signals/)
+- [OpenTelemetry traces](https://opentelemetry.io/docs/concepts/signals/traces/)
 
 ## 4. Prometheus and Grafana: the pull model
 
@@ -85,16 +91,25 @@ End this article with **Homework assignment 3**.
 
 Reference: [Prometheus recording rules](https://prometheus.io/docs/prometheus/latest/configuration/recording_rules/)
 
-## 8. Exporters: whitebox and blackbox
+## 8. Exporters: whitebox, blackbox, and the Kubernetes sources
 
 Define an exporter as a translator between some state and a Prometheus text
 endpoint. Contrast whitebox instrumentation (the app exposes its own
-internals) with blackbox probing (measuring what a client sees). Position
-node-exporter and kube-state-metrics as examples already running in the
-workshop cluster, and the student's instrumented Django app as a whitebox
-exporter they wrote themselves.
+internals) with blackbox probing (measuring what a client sees). Draw the
+distinction interns reliably mix up: the kubelet serves node and runtime
+state, cAdvisor inside it reports per-container usage, kube-state-metrics
+watches API objects for object truth, and metrics-server feeds `kubectl top`
+and the HPA but is not a metrics store. Then have students deploy the
+blackbox-exporter themselves with the `Probe` resource and probe their own
+app, and finish with whitebox instrumentation of the app itself.
 
-End this article with **Homework assignment 4** and close by tracing the full
-path from a business action in Django to a panel in Grafana.
+End this article with **Live assignment 3** and **Homework assignment 5**, and
+close by tracing the full path from a business action in Django to a panel in
+Grafana.
 
-Reference: [Prometheus exporters and integrations](https://prometheus.io/docs/instrumenting/exporters/)
+References:
+
+- [Prometheus exporters and integrations](https://prometheus.io/docs/instrumenting/exporters/)
+- [blackbox_exporter](https://github.com/prometheus/blackbox_exporter)
+- [kube-state-metrics](https://github.com/kubernetes/kube-state-metrics)
+- [metrics-server](https://github.com/kubernetes-sigs/metrics-server)
