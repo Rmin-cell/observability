@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hamamooz · Observability Phase 2</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="deck" aria-label="Observability Phase 2 slideshow">
+    <section class="slide center cover active" id="slide-1" role="group" aria-roledescription="slide" aria-label="1 of 29">
+      <p class="eyebrow">Hamamooz · Observability phase 2</p>
+      <h1>Make your app observable</h1>
+      <p class="lede muted">Django metrics → VictoriaMetrics → Grafana → Alertmanager</p>
+    </section>
+
+    <section class="slide wide text-stage" id="slide-2" role="group" aria-roledescription="slide" aria-label="2 of 29">
+      <p class="eyebrow">Today’s outcome</p>
+      <h2>You will build the whole metrics path</h2>
+      <div class="sentence-stack">
+        <p><strong>Expose</strong> one trustworthy endpoint from Django.</p>
+        <p><strong>Collect and ship</strong> samples with VMAgent.</p>
+        <p><strong>Store</strong> them in VMSingle before anyone queries them.</p>
+        <p><strong>Use</strong> the stored data in Grafana and VMAlert.</p>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-3" role="group" aria-roledescription="slide" aria-label="3 of 29">
+      <p class="eyebrow">Storage</p>
+      <h2>VictoriaMetrics is a time-series database</h2>
+      <p class="lede">It accepts Prometheus-style metrics, stores them efficiently, and exposes Prometheus-compatible query APIs.</p>
+      <ul class="big-list rule">
+        <li><span class="term">VMSingle</span> is one process for ingestion, storage, and queries.</li>
+        <li><span class="term">VMCluster</span> separates those roles when scale or isolation demands it.</li>
+        <li><span class="term">VMAgent</span> collects, buffers, relabels, and ships samples.</li>
+      </ul>
+      <aside class="sources">Source: <a href="https://docs.victoriametrics.com/victoriametrics/">VictoriaMetrics documentation</a></aside>
+    </section>
+
+    <section class="slide" id="slide-4" role="group" aria-roledescription="slide" aria-label="4 of 29">
+      <p class="eyebrow">What do we gain?</p>
+      <h2>Keep the Prometheus model; change the engine</h2>
+      <div class="compare">
+        <div class="side">
+          <h3>What stays familiar</h3>
+          <ul class="big-list">
+            <li>Prometheus exposition format</li>
+            <li>Prometheus remote write</li>
+            <li>PromQL-compatible queries</li>
+            <li>Existing Grafana dashboards</li>
+          </ul>
+        </div>
+        <div class="vs">+</div>
+        <div class="side">
+          <h3>What VictoriaMetrics adds</h3>
+          <ul class="big-list">
+            <li>Single-node and clustered storage</li>
+            <li>Disk-backed buffering in VMAgent</li>
+            <li>MetricsQL query extensions</li>
+            <li>Multiple ingestion protocols</li>
+          </ul>
+        </div>
+      </div>
+      <aside class="sources">Sources: <a href="https://docs.victoriametrics.com/victoriametrics/vmagent/">VMAgent</a> · <a href="https://docs.victoriametrics.com/MetricsQL.html">MetricsQL</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-5" role="group" aria-roledescription="slide" aria-label="5 of 29">
+      <p class="eyebrow">Single-node architecture</p>
+      <h2>Start with one binary until it stops fitting</h2>
+      <div class="pipeline" aria-label="Single-node VictoriaMetrics architecture">
+        <div class="node">remote write<br><span class="muted">:8428/api/v1/write</span></div><span class="arrow">→</span>
+        <div class="node"><strong>VMSingle</strong><br>ingest · index · store · query</div><span class="arrow">→</span>
+        <div class="node">query API<br><span class="muted">:8428/api/v1/query</span></div>
+      </div>
+      <div class="columns rule">
+        <p class="lede"><span class="success">Good fit:</span> workshops, small teams, and workloads that can scale vertically.</p>
+        <p class="lede"><span class="task-accent">Trade-off:</span> one storage process is one failure and scaling boundary.</p>
+      </div>
+      <aside class="sources">Source: <a href="https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/">Single-server VictoriaMetrics</a></aside>
+    </section>
+
+    <section class="slide wide text-stage" id="slide-6" role="group" aria-roledescription="slide" aria-label="6 of 29">
+      <p class="eyebrow">Cluster architecture</p>
+      <h2>One process first; split roles when scale demands it</h2>
+      <div class="sentence-stack compact">
+        <p><strong>VMSingle</strong> handles ingestion, indexing, storage, and queries in one process.</p>
+        <p><strong>VMCluster</strong> separates those jobs into vminsert, vmstorage, and vmselect.</p>
+      </div>
+      <p class="lede">We will deploy <span class="term">VMSingle</span> today. Cluster mode is the next step—not the starting requirement.</p>
+      <aside class="sources">Source: <a href="https://docs.victoriametrics.com/victoriametrics/cluster-victoriametrics/">Cluster VictoriaMetrics</a></aside>
+    </section>
+
+    <section class="slide wide text-stage" id="slide-7" role="group" aria-roledescription="slide" aria-label="7 of 29">
+      <p class="eyebrow">The complete metrics flow</p>
+      <h2>Pull from the app, ship to storage, query from Grafana</h2>
+      <div class="flow-copy">
+        <p><span>01</span>Django exposes measurements at <strong>/metrics</strong>.</p>
+        <p><span>02</span>VMServiceScrape tells VMAgent what to discover.</p>
+        <p><span>03</span>VMAgent scrapes, labels, buffers, and remote-writes samples.</p>
+        <p><span>04</span>VMSingle stores them; Grafana queries stored history.</p>
+      </div>
+      <aside class="sources">Source: <a href="https://docs.victoriametrics.com/helm/victoria-metrics-k8s-stack/">VictoriaMetrics K8s Stack</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-8" role="group" aria-roledescription="slide" aria-label="8 of 29">
+      <p class="eyebrow">Run together</p>
+      <h2>Install the stack once</h2>
+      <div class="code-wrap"><pre data-copy><code>helm repo add vm https://victoriametrics.github.io/helm-charts/
+helm repo update
+
+helm upgrade --install vm vm/victoria-metrics-k8s-stack \
+  --version 0.87.0 \
+  --namespace monitoring \
+  --create-namespace \
+  --values phase-2/labs/stack-values.yaml
+
+kubectl get pods -n monitoring --watch</code></pre></div>
+      <p class="muted">Wait until every workload is Running or Completed before continuing.</p>
+      <aside class="sources">Source: <a href="https://docs.victoriametrics.com/helm/victoria-metrics-k8s-stack/">Chart installation guide</a></aside>
+    </section>
+
+    <section class="slide" id="slide-9" role="group" aria-roledescription="slide" aria-label="9 of 29">
+      <p class="task-label">Live task 1 · Deploy and map</p>
+      <h2>Explain every running component</h2>
+      <div class="task-grid rule">
+        <div>
+          <h3>Do</h3>
+          <ul><li>Install chart version 0.87.0.</li><li>List pods, Services, and VictoriaMetrics custom resources.</li><li>Assign each component one job: collect, store, query, visualize, evaluate, or route.</li></ul>
+        </div>
+        <div>
+          <h3>Evidence / acceptance</h3>
+          <ul><li>All workloads are ready.</li><li>Your map includes VMAgent, VMSingle, Grafana, VMAlert, and Alertmanager.</li><li>You can name where a sample goes next.</li></ul>
+          <h3 class="rule">If stuck</h3>
+          <ul><li><span class="term">kubectl get events -n monitoring --sort-by=.lastTimestamp</span></li><li>Check image pulls and available CPU/memory.</li></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-10" role="group" aria-roledescription="slide" aria-label="10 of 29">
+      <p class="eyebrow">Exporters</p>
+      <h2>An exporter translates state into metrics</h2>
+      <p class="lede">It reads something that does not already expose Prometheus metrics, then serves a text endpoint that a collector can scrape.</p>
+      <div class="columns three rule">
+        <div><h3>node-exporter</h3><p class="lede muted">Linux kernel and host resources</p></div>
+        <div><h3>kube-state-metrics</h3><p class="lede muted">Kubernetes API object state</p></div>
+        <div><h3>Your Django app</h3><p class="lede muted">Instrumented directly because you own the code</p></div>
+      </div>
+      <aside class="sources">Source: <a href="https://prometheus.io/docs/instrumenting/exporters/">Prometheus exporters and integrations</a></aside>
+    </section>
+
+    <section class="slide" id="slide-11" role="group" aria-roledescription="slide" aria-label="11 of 29">
+      <p class="eyebrow">Investigate before installing more</p>
+      <h2>Different targets answer different questions</h2>
+      <div class="metric-line"><code>node_cpu_seconds_total</code><span>Is the node CPU busy?</span></div>
+      <div class="metric-line"><code>kube_deployment_status_replicas_available</code><span>Did Kubernetes reach desired state?</span></div>
+      <div class="metric-line"><code>django_http_responses_total_by_status_total</code><span>Is the application serving errors?</span></div>
+      <p class="lede rule">An exporter sees its source. It does not magically understand your business.</p>
+    </section>
+
+    <section class="slide" id="slide-12" role="group" aria-roledescription="slide" aria-label="12 of 29">
+      <p class="task-label">Live task 2 · Investigate exporters</p>
+      <h2>Trace three metrics back to reality</h2>
+      <div class="task-grid rule">
+        <div><h3>Do</h3><ul><li>Open the VMAgent targets page or API.</li><li>Find node-exporter and kube-state-metrics targets.</li><li>Inspect one counter, one gauge, and one labeled metric.</li></ul></div>
+        <div><h3>Evidence / acceptance</h3><ul><li>Write the source of each metric.</li><li>Explain what makes its value change.</li><li>Name one question it cannot answer.</li></ul><h3 class="rule">If stuck</h3><ul><li>Query <span class="term">up</span>.</li><li>Filter by <span class="term">job</span> and inspect labels.</li></ul></div>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-13" role="group" aria-roledescription="slide" aria-label="13 of 29">
+      <p class="eyebrow">Metric types</p>
+      <h2>Choose a type that matches how the value moves</h2>
+      <div class="metric-line"><code>Counter</code><span>Only increases · requests, errors, completed jobs</span></div>
+      <div class="metric-line"><code>Gauge</code><span>Goes up and down · queue depth, active sessions</span></div>
+      <div class="metric-line"><code>Histogram</code><span>Counts observations in buckets · latency, size</span></div>
+      <p class="lede rule"><span class="task-accent">Default:</span> start with counters. Add histograms only when a distribution changes a decision.</p>
+      <aside class="sources">Source: <a href="https://prometheus.github.io/client_python/instrumenting/">Prometheus Python client metric types</a></aside>
+    </section>
+
+    <section class="slide" id="slide-14" role="group" aria-roledescription="slide" aria-label="14 of 29">
+      <p class="eyebrow">Labels</p>
+      <h2>Every label combination becomes a time series</h2>
+      <div class="columns rule">
+        <div><h3 class="success">Bounded labels</h3><ul class="big-list"><li>HTTP method</li><li>Status class</li><li>Known operation</li><li>Deployment environment</li></ul></div>
+        <div><h3 class="danger">Unbounded labels</h3><ul class="big-list"><li>User ID</li><li>Email address</li><li>Raw request path</li><li>Request or trace ID</li></ul></div>
+      </div>
+      <p class="lede">Cardinality multiplies storage, memory, query cost, and confusion.</p>
+      <aside class="sources">Source: <a href="https://prometheus.io/docs/practices/naming/">Prometheus metric and label naming</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-15" role="group" aria-roledescription="slide" aria-label="15 of 29">
+      <p class="eyebrow">Django instrumentation</p>
+      <h2>Expose HTTP metrics with three small changes</h2>
+      <div class="code-wrap"><pre data-copy><code>python -m pip install django-prometheus
+# settings.py
+INSTALLED_APPS = ["django_prometheus", *INSTALLED_APPS]
+MIDDLEWARE = [
+    "django_prometheus.middleware.PrometheusBeforeMiddleware",
+    *MIDDLEWARE,
+    "django_prometheus.middleware.PrometheusAfterMiddleware",
+]
+# urls.py
+urlpatterns = [
+    path("", include("django_prometheus.urls")),
+    # existing routes...
+]</code></pre></div>
+      <p class="muted">This reserves <span class="term">GET /metrics</span> and exports request, response, database, and process metrics.</p>
+      <aside class="sources">Source: <a href="https://github.com/django-commons/django-prometheus">django-prometheus quickstart</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-16" role="group" aria-roledescription="slide" aria-label="16 of 29">
+      <p class="eyebrow">Business instrumentation</p>
+      <h2>Add the signal only your code knows</h2>
+      <div class="code-wrap"><pre data-copy><code>from prometheus_client import Counter
+
+BUSINESS_EVENTS = Counter(
+    "hamamooz_business_events_total",
+    "Completed business events",
+    ["event"],
+)
+BUSINESS_EVENTS.labels(event="item_created")
+
+# After the create operation succeeds:
+BUSINESS_EVENTS.labels(event="item_created").inc()</code></pre></div>
+      <p class="lede">Measure the completed outcome—not the click, intent, or user identity.</p>
+      <aside class="sources">Sources: <a href="https://prometheus.github.io/client_python/instrumenting/counter/">Python Counter</a> · <a href="https://prometheus.io/docs/practices/instrumentation/">Instrumentation practices</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-17" role="group" aria-roledescription="slide" aria-label="17 of 29">
+      <p class="eyebrow">Verify locally first</p>
+      <h2>The endpoint is a contract</h2>
+      <div class="code-wrap"><pre data-copy><code>curl -fsS http://localhost:8000/metrics | grep -E \
+  'django_http_requests|hamamooz_business_events_total'
+
+# Expected shape
+# HELP hamamooz_business_events_total Completed business events
+# TYPE hamamooz_business_events_total counter
+hamamooz_business_events_total{event="item_created"} 1.0</code></pre></div>
+      <ul class="checklist"><li>HTTP 200</li><li>Prometheus text format</li><li>Counter increments after a successful business event</li></ul>
+    </section>
+
+    <section class="slide wide" id="slide-18" role="group" aria-roledescription="slide" aria-label="18 of 29">
+      <p class="eyebrow">Service discovery</p>
+      <h2>VMServiceScrape connects a Service to VMAgent</h2>
+      <div class="code-wrap"><pre data-copy><code>apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: student-app
+  namespace: default
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: student-app
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s</code></pre></div>
+      <p class="muted">The selector matches the <strong>Service</strong>. The named port resolves to the application endpoints.</p>
+      <aside class="sources">Source: <a href="https://docs.victoriametrics.com/operator/resources/vmservicescrape/">VMServiceScrape</a></aside>
+    </section>
+
+    <section class="slide" id="slide-19" role="group" aria-roledescription="slide" aria-label="19 of 29">
+      <p class="task-label">Live task 3 · Instrument and connect</p>
+      <h2>Put your Django metric in VMSingle</h2>
+      <div class="task-grid rule">
+        <div><h3>Do</h3><ul><li>Expose <span class="term">/metrics</span> and add the business counter.</li><li>Rebuild and deploy the app.</li><li>Adapt and apply <span class="term">app-observability.yaml</span>.</li><li>Generate one item-created event.</li></ul></div>
+        <div><h3>Evidence / acceptance</h3><ul><li>The pod endpoint returns the metric.</li><li>VMAgent marks the target healthy.</li><li>VMSingle returns the series.</li></ul><h3 class="rule">If stuck</h3><ul><li>Check Service labels and the named port.</li><li>Exec into a pod and curl <span class="term">/metrics</span>.</li><li>Query <span class="term">up</span> before your custom metric.</li></ul></div>
+      </div>
+    </section>
+
+    <section class="slide wide text-stage" id="slide-20" role="group" aria-roledescription="slide" aria-label="20 of 29">
+      <p class="eyebrow">Life of a sample</p>
+      <h2>Scrape, label, buffer, write, index</h2>
+      <div class="sentence-stack compact">
+        <p><strong>Scrape failure:</strong> the sample never leaves the application.</p>
+        <p><strong>Remote-write failure:</strong> VMAgent keeps the sample in its disk queue and retries.</p>
+        <p><strong>Dashboard query:</strong> Grafana reads stored samples; it never calls Django.</p>
+      </div>
+      <aside class="sources">Source: <a href="https://docs.victoriametrics.com/victoriametrics/vmagent/">VMAgent life of a sample</a></aside>
+    </section>
+
+    <section class="slide" id="slide-21" role="group" aria-roledescription="slide" aria-label="21 of 29">
+      <p class="eyebrow">PromQL mental model</p>
+      <h2>A selector returns time series</h2>
+      <div class="code-wrap"><pre data-copy><code># One metric family
+hamamooz_business_events_total
+
+# Filter label values
+hamamooz_business_events_total{event="item_created"}
+
+# Look at the last five minutes
+hamamooz_business_events_total{event="item_created"}[5m]
+
+# Turn counter change into events per second
+rate(hamamooz_business_events_total{event="item_created"}[5m])</code></pre></div>
+      <p class="lede">Select → transform over time → aggregate across series.</p>
+      <aside class="sources">Source: <a href="https://prometheus.io/docs/prometheus/latest/querying/basics/">PromQL basics</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-22" role="group" aria-roledescription="slide" aria-label="22 of 29">
+      <p class="eyebrow">Rates and ratios</p>
+      <h2>Counters become useful after <span class="term">rate()</span></h2>
+      <div class="code-wrap"><pre data-copy><code># Requests per second by method
+sum by (method) (
+  rate(django_http_requests_total_by_method_total[5m])
+)
+
+# Fraction of responses that are 5xx
+sum(rate(django_http_responses_total_by_status_total{status=~"5.."}[5m]))
+/
+clamp_min(sum(rate(django_http_responses_total_by_status_total[5m])), 1)</code></pre></div>
+      <p class="muted">Use a longer range when traffic is sparse. A rate over too few samples is noise.</p>
+    </section>
+
+    <section class="slide wide" id="slide-23" role="group" aria-roledescription="slide" aria-label="23 of 29">
+      <p class="eyebrow">Latency</p>
+      <h2>Histograms make fleet-wide percentiles possible</h2>
+      <div class="code-wrap"><pre data-copy><code>histogram_quantile(
+  0.95,
+  sum by (le) (
+    rate(
+      django_http_requests_latency_including_middlewares_seconds_bucket[5m]
+    )
+  )
+)</code></pre></div>
+      <p class="lede"><span class="term">p95 = 0.42</span> means 95% of observed requests completed within approximately 0.42 seconds.</p>
+      <aside class="sources">Source: <a href="https://prometheus.io/docs/practices/histograms/">Prometheus histograms and summaries</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-24" role="group" aria-roledescription="slide" aria-label="24 of 29">
+      <p class="eyebrow">MetricsQL</p>
+      <h2>Start with PromQL; use extensions deliberately</h2>
+      <div class="columns rule">
+        <div><h3>Portable PromQL</h3><div class="code-wrap"><pre data-copy><code>rate(
+  hamamooz_business_events_total[5m]
+)</code></pre></div></div>
+        <div><h3>MetricsQL convenience</h3><div class="code-wrap"><pre data-copy><code>rate(
+  hamamooz_business_events_total
+)</code></pre></div></div>
+      </div>
+      <ul class="big-list"><li>MetricsQL is backwards-compatible with PromQL.</li><li>It can infer rollup windows from the query step and scrape interval.</li><li>Keep explicit windows in shared rules when portability matters.</li></ul>
+      <aside class="sources">Source: <a href="https://docs.victoriametrics.com/MetricsQL.html">MetricsQL</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-25" role="group" aria-roledescription="slide" aria-label="25 of 29">
+      <p class="eyebrow">Grafana</p>
+      <h2>The chart already connects Grafana to VMSingle</h2>
+      <div class="code-wrap"><pre data-copy><code># Open Grafana
+kubectl -n monitoring port-forward svc/vm-grafana 3000:80
+
+# Read the generated admin password
+kubectl -n monitoring get secret vm-grafana \
+  -o jsonpath='{.data.admin-password}' | base64 --decode
+
+# Visit http://localhost:3000
+# Connections → Data sources → VictoriaMetrics</code></pre></div>
+      <ul class="checklist"><li>Datasource test succeeds</li><li>Explore returns <span class="term">up</span></li><li>Bundled VMSingle, VMAgent, node, and Kubernetes dashboards contain data</li></ul>
+      <aside class="sources">Sources: <a href="https://docs.victoriametrics.com/victoriametrics/integrations/grafana/">Grafana integration</a> · <a href="https://docs.victoriametrics.com/helm/victoria-metrics-k8s-stack/">K8s Stack dashboards</a></aside>
+    </section>
+
+    <section class="slide" id="slide-26" role="group" aria-roledescription="slide" aria-label="26 of 29">
+      <p class="task-label">Homework 4 · Query and visualize</p>
+      <h2>Build one dashboard that explains your app</h2>
+      <div class="task-grid rule">
+        <div><h3>Build</h3><ul><li>Request rate by method.</li><li>5xx response ratio.</li><li>p95 request latency.</li><li>Business events per minute.</li><li>Inspect one bundled dashboard.</li></ul></div>
+        <div><h3>Evidence</h3><ul><li>Dashboard JSON or screenshots.</li><li>All four queries and each panel’s decision value.</li></ul><h3 class="rule">Acceptance</h3><ul><li>Units and legends are correct.</li><li>Panels react to traffic; labels contain no user IDs or raw paths.</li></ul><h3 class="rule">If stuck</h3><ul><li>Run each query in Explore before building panels.</li></ul></div>
+      </div>
+    </section>
+
+    <section class="slide wide" id="slide-27" role="group" aria-roledescription="slide" aria-label="27 of 29">
+      <p class="eyebrow">Alerting</p>
+      <h2>An alert is a query with time and routing</h2>
+      <div class="visual-split">
+        <div class="sentence-stack compact">
+          <p><strong>VMRule</strong> stores the expression and labels.</p>
+          <p><strong>VMAlert</strong> evaluates it and tracks Pending or Firing state.</p>
+          <p><strong>Alertmanager</strong> groups and routes firing alerts.</p>
+        </div>
+        <div class="code-wrap"><pre data-copy><code>- alert: HamamoozBusinessEventBurst
+  expr: sum(increase(
+          hamamooz_business_events_total{event="item_created"}[2m]
+        )) &gt; 5
+  for: 30s
+  labels:
+    severity: warning</code></pre></div>
+      </div>
+      <aside class="sources">Sources: <a href="https://docs.victoriametrics.com/victoriametrics/vmalert/">VMAlert</a> · <a href="https://docs.victoriametrics.com/operator/resources/vmrule/">VMRule</a></aside>
+    </section>
+
+    <section class="slide" id="slide-28" role="group" aria-roledescription="slide" aria-label="28 of 29">
+      <p class="task-label">Homework 5 · Trigger an alert</p>
+      <h2>Prove the rule reaches Alertmanager</h2>
+      <div class="task-grid rule">
+        <div><h3>Do</h3><ul><li>Apply <span class="term">app-observability.yaml</span>.</li><li>Create six items within two minutes.</li><li>Observe Pending, then Firing, in VMAlert.</li><li>Find the alert in Alertmanager.</li></ul></div>
+        <div><h3>Evidence / acceptance</h3><ul><li>The applied VMRule YAML.</li><li>Pending then Firing in VMAlert.</li><li>The matching alert in Alertmanager.</li><li>Explain <span class="term">for: 30s</span>.</li></ul><h3 class="rule">If stuck</h3><ul><li>Run the expression directly in VMSingle.</li><li>Check VMRule status and VMAlert logs.</li><li>Confirm the counter changed recently.</li></ul></div>
+      </div>
+    </section>
+
+    <section class="slide center" id="slide-29" role="group" aria-roledescription="slide" aria-label="29 of 29">
+      <p class="eyebrow">You built the path</p>
+      <h2>Observe the system you actually deployed</h2>
+      <div class="pipeline" aria-label="Completed workshop pipeline">
+        <div class="node">instrument</div><span class="arrow">→</span>
+        <div class="node">collect</div><span class="arrow">→</span>
+        <div class="node">store</div><span class="arrow">→</span>
+        <div class="node">query</div><span class="arrow">→</span>
+        <div class="node">act</div>
+      </div>
+      <p class="lede">The next useful metric starts with a question—not a dashboard.</p>
+    </section>
+  </main>
+
+  <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
+  <p class="hint" aria-hidden="true">← → navigate · F fullscreen</p>
+  <nav class="chrome" aria-label="Slide controls">
+    <button class="nav-button" id="previous" type="button" aria-label="Previous slide">←</button>
+    <output class="counter" id="counter" aria-live="polite">01 / 29</output>
+    <button class="nav-button" id="next" type="button" aria-label="Next slide">→</button>
+    <button class="nav-button" id="fullscreen" type="button" aria-label="Toggle fullscreen">⛶</button>
+  </nav>
+
+  <script>
+    const slides = [...document.querySelectorAll('.slide')];
+    const previous = document.querySelector('#previous');
+    const next = document.querySelector('#next');
+    const counter = document.querySelector('#counter');
+    const progress = document.querySelector('#progress-bar');
+    let current = Math.min(Math.max(Number(location.hash.slice(1)) || 1, 1), slides.length) - 1;
+    let touchStart = 0;
+
+    function show(index, replace = false) {
+      current = Math.min(Math.max(index, 0), slides.length - 1);
+      slides.forEach((slide, i) => {
+        const active = i === current;
+        slide.classList.toggle('active', active);
+        slide.setAttribute('aria-hidden', String(!active));
+      });
+      const hash = `#${current + 1}`;
+      history[replace ? 'replaceState' : 'pushState'](null, '', hash);
+      counter.value = `${String(current + 1).padStart(2, '0')} / ${slides.length}`;
+      progress.style.width = `${((current + 1) / slides.length) * 100}%`;
+      previous.disabled = current === 0;
+      next.disabled = current === slides.length - 1;
+    }
+
+    previous.addEventListener('click', () => show(current - 1));
+    next.addEventListener('click', () => show(current + 1));
+    document.querySelector('#fullscreen').addEventListener('click', () => {
+      document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    });
+
+    document.addEventListener('keydown', event => {
+      if (event.target.matches('button, a')) return;
+      const actions = {
+        ArrowRight: () => show(current + 1),
+        ArrowDown: () => show(current + 1),
+        PageDown: () => show(current + 1),
+        ' ': () => show(current + 1),
+        ArrowLeft: () => show(current - 1),
+        ArrowUp: () => show(current - 1),
+        PageUp: () => show(current - 1),
+        Home: () => show(0),
+        End: () => show(slides.length - 1),
+        f: () => document.querySelector('#fullscreen').click(),
+        F: () => document.querySelector('#fullscreen').click(),
+      };
+      if (actions[event.key]) { event.preventDefault(); actions[event.key](); }
+    });
+
+    addEventListener('hashchange', () => {
+      const requested = Number(location.hash.slice(1));
+      if (requested) show(requested - 1, true);
+    });
+    addEventListener('touchstart', event => { touchStart = event.changedTouches[0].clientX; }, {passive: true});
+    addEventListener('touchend', event => {
+      const distance = event.changedTouches[0].clientX - touchStart;
+      if (Math.abs(distance) > 60) show(current + (distance < 0 ? 1 : -1));
+    }, {passive: true});
+
+    function highlightCode(text) {
+      const escaped = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+      const tokens = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[^\n]*|--[\w-]+|\b(?:apiVersion|kind|metadata|namespace|spec|selector|matchLabels|endpoints|port|path|interval|alert|expr|for|labels|severity|from|import|Counter|INSTALLED_APPS|MIDDLEWARE|urlpatterns|sum|rate|increase|histogram_quantile|clamp_min|helm|kubectl|python|curl|base64)\b|\b\d+(?:\.\d+)?(?:ms|s|m|h)?\b|\/[\w./-]+)/g;
+      return escaped.replace(tokens, token => {
+        const type = token.startsWith('#') ? 'comment'
+          : /^['"]/.test(token) ? 'string'
+          : token.startsWith('--') ? 'option'
+          : token.startsWith('/') ? 'path'
+          : /^\d/.test(token) ? 'number'
+          : 'keyword';
+        return `<span class="tok-${type}">${token}</span>`;
+      });
+    }
+
+    document.querySelectorAll('pre[data-copy]').forEach(pre => {
+      const wrap = pre.parentElement;
+      const code = pre.querySelector('code');
+      const text = code.textContent;
+      code.innerHTML = highlightCode(text);
+
+      const bar = document.createElement('div');
+      bar.className = 'terminal-bar';
+      bar.innerHTML = '<span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span><span class="terminal-context" aria-hidden="true"><span class="segment user">hamamooz</span><span class="segment dir">~/observability</span><span class="segment kube">☸ kind-lab</span><span class="segment git">git:phase-2 ❯</span></span>';
+
+      const button = document.createElement('button');
+      button.className = 'copy';
+      button.type = 'button';
+      button.textContent = 'Copy';
+      button.addEventListener('click', async () => {
+        try {
+          if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable');
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const textarea = Object.assign(document.createElement('textarea'), {value: text});
+          document.body.append(textarea);
+          textarea.select();
+          document.execCommand('copy');
+          textarea.remove();
+        }
+        button.textContent = 'Copied';
+        setTimeout(() => { button.textContent = 'Copy'; }, 1200);
+      });
+      bar.append(button);
+      wrap.prepend(bar);
+    });
+
+    show(current, true);
+  </script>
+</body>
+</html>

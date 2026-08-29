@@ -1,0 +1,66 @@
+# Workshop profile: short retention, ephemeral VMSingle data, no HA.
+vmsingle:
+  enabled: true
+  spec:
+    retentionPeriod: 1d
+
+vmcluster:
+  enabled: false
+
+vmdistributed:
+  enabled: false
+
+vmagent:
+  enabled: true
+  spec:
+    selectAllByDefault: true
+
+vmalert:
+  enabled: true
+  spec:
+    selectAllByDefault: true
+
+alertmanager:
+  enabled: true
+
+grafana:
+  enabled: true
+  persistence:
+    enabled: false
+
+prometheus-node-exporter:
+  enabled: true
+
+kube-state-metrics:
+  enabled: true
+
+defaultDashboards:
+  enabled: true
+
+# Keep Alertmanager quiet so only the workshop rule appears.
+defaultRules:
+  enabled: false
+
+vlsingle:
+  enabled: false
+
+vlcluster:
+  enabled: false
+
+vldistributed:
+  enabled: false
+
+vlagent:
+  enabled: false
+
+vtsingle:
+  enabled: false
+
+vtcluster:
+  enabled: false
+
+vtdistributed:
+  enabled: false
+
+vmauth:
+  enabled: false

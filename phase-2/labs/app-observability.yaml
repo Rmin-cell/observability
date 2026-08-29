@@ -1,0 +1,34 @@
+# Change the namespace, Service label, and port name to match the student app.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: student-app
+  namespace: default
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: student-app
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: student-app
+  namespace: default
+spec:
+  groups:
+    - name: student-app.rules
+      interval: 15s
+      rules:
+        - alert: HamamoozBusinessEventBurst
+          expr: >-
+            sum(increase(hamamooz_business_events_total{event="item_created"}[2m])) > 5
+          for: 30s
+          labels:
+            severity: warning
+          annotations:
+            summary: Student app created more than five items in two minutes
+            description: Generate six item_created events to fire this workshop alert.
