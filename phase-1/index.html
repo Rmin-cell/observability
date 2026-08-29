@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hamamooz · Observability Phase 1</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="deck" aria-label="Observability Phase 1 slideshow">
+    <section class="slide center cover active" id="slide-1" role="group" aria-roledescription="slide" aria-label="1 of 23">
+      <p class="eyebrow">Hamamooz · Observability phase 1</p>
+      <h1>See what your system is doing</h1>
+      <p class="lede muted">Observability → metrics → Prometheus → Grafana</p>
+    </section>
+
+    <section class="slide wide text-stage" id="slide-2" role="group" aria-roledescription="slide" aria-label="2 of 23">
+      <p class="eyebrow">Today’s outcome</p>
+      <h2>You will build the first half of the metrics path</h2>
+      <div class="sentence-stack">
+        <p><strong>Explain</strong> what observability is and why it matters.</p>
+        <p><strong>Expose</strong> a trustworthy <strong>/metrics</strong> endpoint from your Django app.</p>
+        <p><strong>Query</strong> gauges, counters, histograms, and labels in Prometheus.</p>
+        <p><strong>Visualize</strong> the result in Grafana.</p>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-3" role="group" aria-roledescription="slide" aria-label="3 of 23">
+      <p class="eyebrow">Definition</p>
+      <h2>Observability is asking new questions from the outside</h2>
+      <p class="lede">A system is observable when its outputs let you explain what it is doing—without shipping new code or logging into a machine.</p>
+      <ul class="big-list rule">
+        <li><span class="term">Monitoring</span> answers the questions you already knew to ask.</li>
+        <li><span class="term">Observability</span> lets you ask the questions an incident surprises you with.</li>
+        <li>It is a property you build by choosing the signals your system exposes.</li>
+      </ul>
+      <aside class="sources">Source: <a href="https://opentelemetry.io/docs/concepts/observability-primer/">OpenTelemetry observability primer</a></aside>
+    </section>
+
+    <section class="slide" id="slide-4" role="group" aria-roledescription="slide" aria-label="4 of 23">
+      <p class="eyebrow">Two words people confuse</p>
+      <h2>Availability is reachable; reliability is correct</h2>
+      <div class="compare">
+        <div class="side">
+          <h3>Availability</h3>
+          <ul class="big-list">
+            <li>Is the service answering at all?</li>
+            <li>Measured as uptime or successful responses</li>
+            <li>A 200 status code is enough</li>
+          </ul>
+        </div>
+        <div class="vs">≠</div>
+        <div class="side">
+          <h3>Reliability</h3>
+          <ul class="big-list">
+            <li>Does it do the right thing?</li>
+            <li>Correct data, within expected latency</li>
+            <li>A 200 with wrong data still fails the user</li>
+          </ul>
+        </div>
+      </div>
+      <p class="lede rule">A service can be fully available and completely unreliable. Both need their own measurements.</p>
+      <aside class="sources">Source: <a href="https://sre.google/sre-book/service-level-objectives/">Google SRE, Service Level Objectives</a></aside>
+    </section>
+
+    <section class="slide wide text-stage" id="slide-5" role="group" aria-roledescription="slide" aria-label="5 of 23">
+      <p class="eyebrow">Why it matters</p>
+      <h2>Incidents ask questions you never prepared</h2>
+      <div class="sentence-stack compact">
+        <p><strong>Failures start as small anomalies</strong> long before users report them.</p>
+        <p><strong>Dashboards built for the happy path</strong> cannot answer why only one endpoint is slow.</p>
+        <p><strong>Observable systems</strong> shorten the distance between symptom and cause.</p>
+      </div>
+      <p class="lede">You cannot fix what you cannot see, and you cannot see what you never measured.</p>
+    </section>
+
+    <section class="slide" id="slide-6" role="group" aria-roledescription="slide" aria-label="6 of 23">
+      <p class="eyebrow">Two signals</p>
+      <h2>Logs and metrics answer different questions</h2>
+      <div class="compare">
+        <div class="side">
+          <h3>Logs</h3>
+          <ul class="big-list">
+            <li>One record per event, with full detail</li>
+            <li>Best for the exact request that failed</li>
+            <li>Expensive to store and search at volume</li>
+          </ul>
+        </div>
+        <div class="vs">+</div>
+        <div class="side">
+          <h3>Metrics</h3>
+          <ul class="big-list">
+            <li>Numbers aggregated over time</li>
+            <li>Cheap to store, fast to query and alert on</li>
+            <li>No individual request detail</li>
+          </ul>
+        </div>
+      </div>
+      <p class="lede rule">Metrics tell you that something is wrong. Logs tell you what exactly happened. We add logs and traces in phase 3.</p>
+      <aside class="sources">Source: <a href="https://opentelemetry.io/docs/concepts/signals/">OpenTelemetry signals</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-7" role="group" aria-roledescription="slide" aria-label="7 of 23">
+      <p class="eyebrow">The toolchain</p>
+      <h2>Prometheus collects and stores; Grafana shows</h2>
+      <div class="pipeline" aria-label="Prometheus and Grafana pipeline">
+        <div class="node">your app<br><span class="muted">GET /metrics</span></div><span class="arrow">→</span>
+        <div class="node"><strong>Prometheus</strong><br>scrape · store · query</div><span class="arrow">→</span>
+        <div class="node"><strong>Grafana</strong><br>dashboards</div>
+      </div>
+      <div class="columns rule">
+        <div><h3>Prometheus</h3><ul class="big-list"><li>Pulls metrics on a schedule</li><li>Stores them in its own time-series database</li><li>Answers PromQL queries</li></ul></div>
+        <div><h3>Grafana</h3><ul class="big-list"><li>Queries Prometheus as a datasource</li><li>Turns queries into panels and dashboards</li><li>Stores no metrics itself</li></ul></div>
+      </div>
+      <aside class="sources">Source: <a href="https://prometheus.io/docs/introduction/overview/">Prometheus overview</a></aside>
+    </section>
+
+    <section class="slide" id="slide-8" role="group" aria-roledescription="slide" aria-label="8 of 23">
+      <p class="eyebrow">The pull model</p>
+      <h2>Prometheus fetches; your app just serves</h2>
+      <div class="metric-line"><code>/metrics</code><span>A plain HTTP endpoint serving text</span></div>
+      <div class="metric-line"><code>scrape</code><span>Prometheus fetches every interval and stores a sample</span></div>
+      <div class="metric-line"><code>target</code><span>One discovered endpoint—the <strong>up</strong> metric tells you if the scrape works</span></div>
+      <p class="lede rule">In Kubernetes, service discovery finds targets for you—you never type an IP address into a config file.</p>
+      <aside class="sources">Source: <a href="https://prometheus.io/docs/concepts/data_model/">Prometheus data model</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-9" role="group" aria-roledescription="slide" aria-label="9 of 23">
+      <p class="eyebrow">Run it</p>
+      <h2>Install the stack once</h2>
+      <div class="code-wrap"><pre data-copy><code>helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update
+
+helm upgrade --install kps prometheus-community/kube-prometheus-stack \
+  --version 88.6.1 \
+  --namespace monitoring \
+  --create-namespace \
+  --values phase-1/labs/stack-values.yaml
+
+kubectl get pods -n monitoring --watch</code></pre></div>
+      <p class="muted">Wait until every workload is Running or Completed before continuing.</p>
+      <aside class="sources">Source: <a href="https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack">kube-prometheus-stack chart</a></aside>
+    </section>
+
+    <section class="slide" id="slide-10" role="group" aria-roledescription="slide" aria-label="10 of 23">
+      <p class="task-label">Live task 1 · Install and map</p>
+      <h2>Name every component and its one job</h2>
+      <div class="task-grid rule">
+        <div>
+          <h3>Do</h3>
+          <ul><li>Install chart version 88.6.1.</li><li>List pods, Services, and the custom resources the operator created.</li><li>Classify each component: collect, store, query, or visualize.</li></ul>
+        </div>
+        <div>
+          <h3>Evidence / acceptance</h3>
+          <ul><li>All workloads are ready.</li><li>Your map includes Prometheus, Grafana, Alertmanager, node-exporter, kube-state-metrics, and the operator.</li><li>You can name where a metric comes from and where it goes next.</li></ul>
+          <h3 class="rule">If stuck</h3>
+          <ul><li><span class="term">kubectl get events -n monitoring --sort-by=.lastTimestamp</span></li><li>Check image pulls and available CPU/memory.</li></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide wide" id="slide-11" role="group" aria-roledescription="slide" aria-label="11 of 23">
+      <p class="eyebrow">Instrumentation</p>
+      <h2>Expose /metrics from Django with three small changes</h2>
+      <div class="code-wrap"><pre data-copy><code>python -m pip install django-prometheus
+# settings.py
+INSTALLED_APPS = ["django_prometheus", *INSTALLED_APPS]
+MIDDLEWARE = [
+    "django_prometheus.middleware.PrometheusBeforeMiddleware",
+    *MIDDLEWARE,
+    "django_prometheus.middleware.PrometheusAfterMiddleware",
+]
+# urls.py
+urlpatterns = [
+    path("", include("django_prometheus.urls")),
+    # existing routes...
+]</code></pre></div>
+      <p class="muted">This reserves <span class="term">GET /metrics</span> and exports request, response, database, and process metrics.</p>
+      <aside class="sources">Source: <a href="https://github.com/django-commons/django-prometheus">django-prometheus quickstart</a></aside>
+    </section>
+
+    <section class="slide" id="slide-12" role="group" aria-roledescription="slide" aria-label="12 of 23">
+      <p class="task-label">Live task 2 · Expose and connect</p>
+      <h2>Put your app’s metric in Prometheus</h2>
+      <div class="task-grid rule">
+        <div><h3>Do</h3><ul><li>Follow <span class="term">labs/django-instrumentation.md</span> to expose <span class="term">/metrics</span>.</li><li>Verify locally with <span class="term">curl</span>, then rebuild and deploy.</li><li>Apply <span class="term">app-monitoring.yaml</span> to create the ServiceMonitor.</li></ul></div>
+        <div><h3>Evidence / acceptance</h3><ul><li>The pod endpoint returns HTTP 200 text format.</li><li>Your target shows <span class="term">up == 1</span> in Prometheus.</li><li>A Django metric returns data in the query box.</li></ul><h3 class="rule">If stuck</h3><ul><li>Check Service labels and the named port.</li><li>Exec into a pod and curl <span class="term">/metrics</span>.</li><li>Query <span class="term">up</span> before anything else.</li></ul></div>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-13" role="group" aria-roledescription="slide" aria-label="13 of 23">
+      <p class="eyebrow">Metric types</p>
+      <h2>Choose a type that matches how the value moves</h2>
+      <div class="metric-line"><code>Counter</code><span>Only increases · requests, errors, completed jobs</span></div>
+      <div class="metric-line"><code>Gauge</code><span>Goes up and down · queue depth, active sessions, memory</span></div>
+      <div class="metric-line"><code>Histogram</code><span>Counts observations in buckets · latency, size</span></div>
+      <p class="lede rule"><span class="task-accent">Default:</span> start with counters. Add histograms only when a distribution changes a decision.</p>
+      <aside class="sources">Source: <a href="https://prometheus.io/docs/concepts/metric_types/">Prometheus metric types</a></aside>
+    </section>
+
+    <section class="slide" id="slide-14" role="group" aria-roledescription="slide" aria-label="14 of 23">
+      <p class="eyebrow">Labels</p>
+      <h2>Every label combination becomes a time series</h2>
+      <div class="columns rule">
+        <div><h3 class="success">Bounded labels</h3><ul class="big-list"><li>HTTP method</li><li>Status class</li><li>Known operation</li><li>Deployment environment</li></ul></div>
+        <div><h3 class="danger">Unbounded labels</h3><ul class="big-list"><li>User ID</li><li>Email address</li><li>Raw request path</li><li>Request or trace ID</li></ul></div>
+      </div>
+      <p class="lede">Cardinality multiplies storage, memory, query cost, and confusion.</p>
+      <aside class="sources">Source: <a href="https://prometheus.io/docs/practices/naming/">Prometheus metric and label naming</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-15" role="group" aria-roledescription="slide" aria-label="15 of 23">
+      <p class="eyebrow">PromQL mental model</p>
+      <h2>A selector returns time series</h2>
+      <div class="code-wrap"><pre data-copy><code># One metric family
+django_http_responses_total_by_status_total
+
+# Filter label values
+django_http_responses_total_by_status_total{status="500"}
+
+# Look at the last five minutes
+django_http_responses_total_by_status_total[5m]
+
+# Aggregate across series
+sum by (status) (django_http_responses_total_by_status_total)</code></pre></div>
+      <p class="lede">Select → transform over time → aggregate across series.</p>
+      <aside class="sources">Source: <a href="https://prometheus.io/docs/prometheus/latest/querying/basics/">PromQL basics</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-16" role="group" aria-roledescription="slide" aria-label="16 of 23">
+      <p class="eyebrow">Rates and ratios</p>
+      <h2>Counters become useful after <span class="term">rate()</span></h2>
+      <div class="code-wrap"><pre data-copy><code># Responses per second by status
+sum by (status) (
+  rate(django_http_responses_total_by_status_total[5m])
+)
+
+# Fraction of responses that are 5xx
+sum(rate(django_http_responses_total_by_status_total{status=~"5.."}[5m]))
+/
+clamp_min(sum(rate(django_http_responses_total_by_status_total[5m])), 1)</code></pre></div>
+      <p class="muted">Use a longer range when traffic is sparse. A rate over too few samples is noise.</p>
+    </section>
+
+    <section class="slide wide" id="slide-17" role="group" aria-roledescription="slide" aria-label="17 of 23">
+      <p class="eyebrow">Latency</p>
+      <h2>Histograms make fleet-wide percentiles possible</h2>
+      <div class="code-wrap"><pre data-copy><code>histogram_quantile(
+  0.95,
+  sum by (le) (
+    rate(
+      django_http_requests_latency_including_middlewares_seconds_bucket[5m]
+    )
+  )
+)</code></pre></div>
+      <p class="lede"><span class="term">p95 = 0.42</span> means 95% of observed requests completed within approximately 0.42 seconds.</p>
+      <aside class="sources">Source: <a href="https://prometheus.io/docs/practices/histograms/">Prometheus histograms and summaries</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-18" role="group" aria-roledescription="slide" aria-label="18 of 23">
+      <p class="eyebrow">Recording rules</p>
+      <h2>Precompute an expression into a new metric</h2>
+      <div class="visual-split">
+        <div class="sentence-stack compact">
+          <p><strong>A recording rule</strong> evaluates an expression on a schedule and stores the result.</p>
+          <p><strong>The result</strong> is a normal metric—query it, graph it, alert on it.</p>
+          <p><strong>Why:</strong> pay for an expensive query once, and let dashboards and alerts reuse one definition.</p>
+        </div>
+        <div class="code-wrap"><pre data-copy><code>groups:
+  - name: student-app.recording
+    interval: 30s
+    rules:
+      - record: job:django_http_responses:rate5m
+        expr: sum by (status) (
+          rate(
+            django_http_responses_total_by_status_total[5m]
+          )
+        )</code></pre></div>
+      </div>
+      <aside class="sources">Source: <a href="https://prometheus.io/docs/prometheus/latest/configuration/recording_rules/">Prometheus recording rules</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-19" role="group" aria-roledescription="slide" aria-label="19 of 23">
+      <p class="eyebrow">Grafana</p>
+      <h2>The chart already connects Grafana to Prometheus</h2>
+      <div class="code-wrap"><pre data-copy><code># Open Grafana
+kubectl -n monitoring port-forward svc/kps-grafana 3000:80
+
+# Read the generated admin password
+kubectl -n monitoring get secret kps-grafana \
+  -o jsonpath='{.data.admin-password}' | base64 --decode
+
+# Visit http://localhost:3000
+# Connections → Data sources → Prometheus</code></pre></div>
+      <ul class="checklist"><li>Datasource test succeeds</li><li>Explore returns <span class="term">up</span></li><li>Bundled node and Kubernetes dashboards contain data</li></ul>
+      <aside class="sources">Source: <a href="https://grafana.com/docs/grafana/latest/datasources/prometheus/">Grafana and Prometheus</a></aside>
+    </section>
+
+    <section class="slide" id="slide-20" role="group" aria-roledescription="slide" aria-label="20 of 23">
+      <p class="task-label">Homework 3 · Query and record</p>
+      <h2>Four questions, one recording rule, one panel</h2>
+      <div class="task-grid rule">
+        <div><h3>Build</h3><ul><li>One query for a gauge.</li><li>One for a counter as a rate.</li><li>One for a histogram percentile.</li><li>One that filters by a label.</li><li>One recording rule in <span class="term">app-monitoring.yaml</span>.</li></ul></div>
+        <div><h3>Evidence</h3><ul><li>All four expressions and the question each answers.</li><li>The applied PrometheusRule YAML.</li><li>A Grafana panel backed by the recorded metric.</li></ul><h3 class="rule">Acceptance</h3><ul><li>Units and legends are correct.</li><li>The recording rule appears as a queryable metric.</li><li>No user IDs or raw paths as labels.</li></ul><h3 class="rule">If stuck</h3><ul><li>Run each expression in the Prometheus web UI first.</li></ul></div>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-21" role="group" aria-roledescription="slide" aria-label="21 of 23">
+      <p class="eyebrow">Exporters</p>
+      <h2>An exporter translates state into metrics</h2>
+      <p class="lede">It reads something that does not already expose Prometheus metrics, then serves a text endpoint that Prometheus can scrape.</p>
+      <div class="columns three rule">
+        <div><h3>node-exporter</h3><p class="lede muted">Linux kernel and host resources</p></div>
+        <div><h3>kube-state-metrics</h3><p class="lede muted">Kubernetes API object state</p></div>
+        <div><h3>Your Django app</h3><p class="lede muted">Whitebox—instrumented directly because you own the code</p></div>
+      </div>
+      <p class="lede rule"><span class="task-accent">Whitebox</span> means the app exposes its own internals. <span class="task-accent">Blackbox</span> means you probe from the outside and measure only what a client sees.</p>
+      <aside class="sources">Source: <a href="https://prometheus.io/docs/instrumenting/exporters/">Prometheus exporters and integrations</a></aside>
+    </section>
+
+    <section class="slide" id="slide-22" role="group" aria-roledescription="slide" aria-label="22 of 23">
+      <p class="task-label">Homework 4 · Whitebox monitoring</p>
+      <h2>Measure something only your code knows</h2>
+      <div class="task-grid rule">
+        <div><h3>Do</h3><ul><li>Add one custom Counter and one Gauge with <span class="term">prometheus_client</span>.</li><li>Change the counter only after a real business action succeeds.</li><li>Query both series in Prometheus.</li><li>Add one panel for one of them.</li></ul></div>
+        <div><h3>Evidence / acceptance</h3><ul><li>The code diff and the two metric names.</li><li>Both series return data in Prometheus.</li><li>The counter only increases; the gauge tracks current state.</li><li>One sentence on the question each answers.</li></ul><h3 class="rule">If stuck</h3><ul><li><span class="term">curl -fsS http://localhost:8000/metrics | grep student_</span></li></ul></div>
+      </div>
+    </section>
+
+    <section class="slide center" id="slide-23" role="group" aria-roledescription="slide" aria-label="23 of 23">
+      <p class="eyebrow">You built the first half</p>
+      <h2>Instrument, expose, scrape, store, query, visualize</h2>
+      <div class="pipeline" aria-label="Completed workshop pipeline">
+        <div class="node">instrument</div><span class="arrow">→</span>
+        <div class="node">expose</div><span class="arrow">→</span>
+        <div class="node">scrape</div><span class="arrow">→</span>
+        <div class="node">store</div><span class="arrow">→</span>
+        <div class="node">query</div><span class="arrow">→</span>
+        <div class="node">visualize</div>
+      </div>
+      <p class="lede">Phase 2 rebuilds this path with VictoriaMetrics, then adds alerting, logs, and traces.</p>
+    </section>
+  </main>
+
+  <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
+  <p class="hint" aria-hidden="true">← → navigate · F fullscreen</p>
+  <nav class="chrome" aria-label="Slide controls">
+    <button class="nav-button" id="previous" type="button" aria-label="Previous slide">←</button>
+    <output class="counter" id="counter" aria-live="polite">01 / 23</output>
+    <button class="nav-button" id="next" type="button" aria-label="Next slide">→</button>
+    <button class="nav-button" id="fullscreen" type="button" aria-label="Toggle fullscreen">⛶</button>
+  </nav>
+
+  <script>
+    const slides = [...document.querySelectorAll('.slide')];
+    const previous = document.querySelector('#previous');
+    const next = document.querySelector('#next');
+    const counter = document.querySelector('#counter');
+    const progress = document.querySelector('#progress-bar');
+    let current = Math.min(Math.max(Number(location.hash.slice(1)) || 1, 1), slides.length) - 1;
+    let touchStart = 0;
+
+    function show(index, replace = false) {
+      current = Math.min(Math.max(index, 0), slides.length - 1);
+      slides.forEach((slide, i) => {
+        const active = i === current;
+        slide.classList.toggle('active', active);
+        slide.setAttribute('aria-hidden', String(!active));
+      });
+      const hash = `#${current + 1}`;
+      history[replace ? 'replaceState' : 'pushState'](null, '', hash);
+      counter.value = `${String(current + 1).padStart(2, '0')} / ${slides.length}`;
+      progress.style.width = `${((current + 1) / slides.length) * 100}%`;
+      previous.disabled = current === 0;
+      next.disabled = current === slides.length - 1;
+    }
+
+    previous.addEventListener('click', () => show(current - 1));
+    next.addEventListener('click', () => show(current + 1));
+    document.querySelector('#fullscreen').addEventListener('click', () => {
+      document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    });
+
+    document.addEventListener('keydown', event => {
+      if (event.target.matches('button, a')) return;
+      const actions = {
+        ArrowRight: () => show(current + 1),
+        ArrowDown: () => show(current + 1),
+        PageDown: () => show(current + 1),
+        ' ': () => show(current + 1),
+        ArrowLeft: () => show(current - 1),
+        ArrowUp: () => show(current - 1),
+        PageUp: () => show(current - 1),
+        Home: () => show(0),
+        End: () => show(slides.length - 1),
+        f: () => document.querySelector('#fullscreen').click(),
+        F: () => document.querySelector('#fullscreen').click(),
+      };
+      if (actions[event.key]) { event.preventDefault(); actions[event.key](); }
+    });
+
+    addEventListener('hashchange', () => {
+      const requested = Number(location.hash.slice(1));
+      if (requested) show(requested - 1, true);
+    });
+    addEventListener('touchstart', event => { touchStart = event.changedTouches[0].clientX; }, {passive: true});
+    addEventListener('touchend', event => {
+      const distance = event.changedTouches[0].clientX - touchStart;
+      if (Math.abs(distance) > 60) show(current + (distance < 0 ? 1 : -1));
+    }, {passive: true});
+
+    function highlightCode(text) {
+      const escaped = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+      const tokens = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[^\n]*|--[\w-]+|\b(?:apiVersion|kind|metadata|namespace|spec|selector|matchLabels|endpoints|port|path|interval|groups|rules|record|expr|for|labels|severity|from|import|Counter|Gauge|INSTALLED_APPS|MIDDLEWARE|urlpatterns|sum|rate|increase|histogram_quantile|clamp_min|helm|kubectl|python|curl|base64)\b|\b\d+(?:\.\d+)?(?:ms|s|m|h)?\b|\/[\w./-]+)/g;
+      return escaped.replace(tokens, token => {
+        const type = token.startsWith('#') ? 'comment'
+          : /^['"]/.test(token) ? 'string'
+          : token.startsWith('--') ? 'option'
+          : token.startsWith('/') ? 'path'
+          : /^\d/.test(token) ? 'number'
+          : 'keyword';
+        return `<span class="tok-${type}">${token}</span>`;
+      });
+    }
+
+    document.querySelectorAll('pre[data-copy]').forEach(pre => {
+      const wrap = pre.parentElement;
+      const code = pre.querySelector('code');
+      const text = code.textContent;
+      code.innerHTML = highlightCode(text);
+
+      const bar = document.createElement('div');
+      bar.className = 'terminal-bar';
+      bar.innerHTML = '<span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span><span class="terminal-context" aria-hidden="true"><span class="segment user">hamamooz</span><span class="segment dir">~/observability</span><span class="segment kube">☸ kind-lab</span><span class="segment git">git:phase-1 ❯</span></span>';
+
+      const button = document.createElement('button');
+      button.className = 'copy';
+      button.type = 'button';
+      button.textContent = 'Copy';
+      button.addEventListener('click', async () => {
+        try {
+          if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable');
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const textarea = Object.assign(document.createElement('textarea'), {value: text});
+          document.body.append(textarea);
+          textarea.select();
+          document.execCommand('copy');
+          textarea.remove();
+        }
+        button.textContent = 'Copied';
+        setTimeout(() => { button.textContent = 'Copy'; }, 1200);
+      });
+      bar.append(button);
+      wrap.prepend(bar);
+    });
+
+    show(current, true);
+  </script>
+</body>
+</html>

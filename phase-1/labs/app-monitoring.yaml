@@ -1,0 +1,31 @@
+# Change the namespace and Service labels to match the student app.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: student-app
+  namespace: default
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: student-app
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+---
+# Homework 3: one recording rule, applied together with the ServiceMonitor.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: student-app-recording
+  namespace: default
+spec:
+  groups:
+    - name: student-app.recording
+      interval: 30s
+      rules:
+        - record: job:django_http_responses:rate5m
+          expr: >-
+            sum by (status) (
+              rate(django_http_responses_total_by_status_total[5m])
+            )

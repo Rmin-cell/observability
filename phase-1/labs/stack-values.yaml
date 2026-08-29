@@ -1,0 +1,26 @@
+# Workshop profile: short retention, ephemeral data, no default alert noise.
+prometheus:
+  prometheusSpec:
+    retention: 1d
+    scrapeInterval: 15s
+    # Pick up ServiceMonitors and PrometheusRules from any namespace,
+    # not only ones labelled with the Helm release.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+
+alertmanager:
+  enabled: true
+
+grafana:
+  persistence:
+    enabled: false
+
+kubeStateMetrics:
+  enabled: true
+
+prometheus-node-exporter:
+  enabled: true
+
+# Keep the workshop quiet; students add their own PrometheusRule in homework 3.
+defaultRules:
+  create: false
