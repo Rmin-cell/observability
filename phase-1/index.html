@@ -8,13 +8,13 @@
 </head>
 <body>
   <main class="deck" aria-label="Observability Phase 1 slideshow">
-    <section class="slide center cover active" id="slide-1" role="group" aria-roledescription="slide" aria-label="1 of 33">
+    <section class="slide center cover active" id="slide-1" role="group" aria-roledescription="slide" aria-label="1 of 39">
       <p class="eyebrow">Hamamooz · Observability phase 1</p>
       <h1>See what your system is doing</h1>
       <p class="lede muted">Theory → metrics → Prometheus → Grafana → your first exporters</p>
     </section>
 
-    <section class="slide wide" id="slide-2" role="group" aria-roledescription="slide" aria-label="2 of 33">
+    <section class="slide wide" id="slide-2" role="group" aria-roledescription="slide" aria-label="2 of 39">
       <p class="eyebrow">The roadmap</p>
       <h2>Three phases, one path from metrics to action</h2>
       <div class="columns three rule">
@@ -51,7 +51,7 @@
       <p class="lede rule">Every phase builds on the one before it. Phase 1 is the vocabulary; nothing here is skipped later.</p>
     </section>
 
-    <section class="slide wide text-stage" id="slide-3" role="group" aria-roledescription="slide" aria-label="3 of 33">
+    <section class="slide wide text-stage" id="slide-3" role="group" aria-roledescription="slide" aria-label="3 of 39">
       <p class="eyebrow">Today’s outcome</p>
       <h2>First the theory, then your own cluster</h2>
       <div class="sentence-stack">
@@ -62,13 +62,13 @@
       </div>
     </section>
 
-    <section class="slide center" id="slide-4" role="group" aria-roledescription="slide" aria-label="4 of 33">
+    <section class="slide center" id="slide-4" role="group" aria-roledescription="slide" aria-label="4 of 39">
       <p class="eyebrow">Part 1 of 2</p>
       <h1>Theory</h1>
       <p class="lede muted">Concepts first—everything after this is easier because of these six slides</p>
     </section>
 
-    <section class="slide" id="slide-5" role="group" aria-roledescription="slide" aria-label="5 of 33">
+    <section class="slide" id="slide-5" role="group" aria-roledescription="slide" aria-label="5 of 39">
       <p class="eyebrow">Definition</p>
       <h2>Observability is asking new questions from the outside</h2>
       <p class="lede">A system is observable when its outputs let you explain what it is doing—without shipping new code or logging into a machine.</p>
@@ -80,7 +80,7 @@
       <aside class="sources">Source: <a href="https://opentelemetry.io/docs/concepts/observability-primer/">OpenTelemetry observability primer</a></aside>
     </section>
 
-    <section class="slide" id="slide-6" role="group" aria-roledescription="slide" aria-label="6 of 33">
+    <section class="slide" id="slide-6" role="group" aria-roledescription="slide" aria-label="6 of 39">
       <p class="eyebrow">Two words people confuse</p>
       <h2>Availability is reachable; reliability is correct</h2>
       <div class="compare">
@@ -106,7 +106,7 @@
       <aside class="sources">Source: <a href="https://sre.google/sre-book/service-level-objectives/">Google SRE, Service Level Objectives</a></aside>
     </section>
 
-    <section class="slide wide text-stage" id="slide-7" role="group" aria-roledescription="slide" aria-label="7 of 33">
+    <section class="slide wide text-stage" id="slide-7" role="group" aria-roledescription="slide" aria-label="7 of 39">
       <p class="eyebrow">Why it matters</p>
       <h2>Incidents ask questions you never prepared</h2>
       <div class="sentence-stack compact">
@@ -117,18 +117,7 @@
       <p class="lede">You cannot fix what you cannot see, and you cannot see what you never measured.</p>
     </section>
 
-    <section class="slide" id="slide-8" role="group" aria-roledescription="slide" aria-label="8 of 33">
-      <p class="eyebrow">What to measure</p>
-      <h2>Start from the four golden signals</h2>
-      <div class="metric-line"><code>Latency</code><span>How long do requests take—and how long do the failed ones take?</span></div>
-      <div class="metric-line"><code>Traffic</code><span>How much demand is the system serving right now?</span></div>
-      <div class="metric-line"><code>Errors</code><span>What fraction of requests is failing?</span></div>
-      <div class="metric-line"><code>Saturation</code><span>How close to capacity is your constrained resource?</span></div>
-      <p class="lede rule">Every dashboard and alert in this course answers one of these four.</p>
-      <aside class="sources">Source: <a href="https://sre.google/sre-book/monitoring-distributed-systems/">Google SRE, the four golden signals</a></aside>
-    </section>
-
-    <section class="slide" id="slide-9" role="group" aria-roledescription="slide" aria-label="9 of 33">
+    <section class="slide" id="slide-8" role="group" aria-roledescription="slide" aria-label="8 of 39">
       <p class="eyebrow">The signals</p>
       <h2>Logs, metrics, and traces answer different questions</h2>
       <div class="metric-line"><code>Metrics</code><span>Numbers over time · <strong>is something wrong?</strong> · today’s signal</span></div>
@@ -138,7 +127,7 @@
       <aside class="sources">Source: <a href="https://opentelemetry.io/docs/concepts/signals/">OpenTelemetry signals</a></aside>
     </section>
 
-    <section class="slide wide" id="slide-10" role="group" aria-roledescription="slide" aria-label="10 of 33">
+    <section class="slide wide" id="slide-9" role="group" aria-roledescription="slide" aria-label="9 of 39">
       <p class="eyebrow">A first look at traces</p>
       <h2>A trace is one request’s journey, recorded as spans</h2>
       <div class="code-wrap"><pre data-copy><code>GET /items  ·  total 88ms  ·  trace_id a3f9c1
@@ -156,7 +145,7 @@
       <aside class="sources">Source: <a href="https://opentelemetry.io/docs/concepts/signals/traces/">OpenTelemetry traces</a></aside>
     </section>
 
-    <section class="slide" id="slide-11" role="group" aria-roledescription="slide" aria-label="11 of 33">
+    <section class="slide" id="slide-10" role="group" aria-roledescription="slide" aria-label="10 of 39">
       <p class="eyebrow">Two signals up close</p>
       <h2>Logs and metrics cost and pay differently</h2>
       <div class="compare">
@@ -182,7 +171,7 @@
       <aside class="sources">Source: <a href="https://opentelemetry.io/docs/concepts/signals/">OpenTelemetry signals</a></aside>
     </section>
 
-    <section class="slide wide" id="slide-12" role="group" aria-roledescription="slide" aria-label="12 of 33">
+    <section class="slide wide" id="slide-11" role="group" aria-roledescription="slide" aria-label="11 of 39">
       <p class="eyebrow">The toolchain</p>
       <h2>Prometheus collects and stores; Grafana shows</h2>
       <div class="pipeline" aria-label="Prometheus and Grafana pipeline">
@@ -197,7 +186,7 @@
       <aside class="sources">Source: <a href="https://prometheus.io/docs/introduction/overview/">Prometheus overview</a></aside>
     </section>
 
-    <section class="slide" id="slide-13" role="group" aria-roledescription="slide" aria-label="13 of 33">
+    <section class="slide" id="slide-12" role="group" aria-roledescription="slide" aria-label="12 of 39">
       <p class="eyebrow">The pull model</p>
       <h2>Prometheus fetches; your app just serves</h2>
       <div class="metric-line"><code>/metrics</code><span>A plain HTTP endpoint serving text</span></div>
@@ -207,28 +196,17 @@
       <aside class="sources">Source: <a href="https://prometheus.io/docs/concepts/data_model/">Prometheus data model</a></aside>
     </section>
 
-    <section class="slide" id="slide-14" role="group" aria-roledescription="slide" aria-label="14 of 33">
+    <section class="slide" id="slide-13" role="group" aria-roledescription="slide" aria-label="13 of 39">
       <p class="eyebrow">Metric types</p>
       <h2>Choose a type that matches how the value moves</h2>
       <div class="metric-line"><code>Counter</code><span>Only increases · requests, errors, completed jobs</span></div>
       <div class="metric-line"><code>Gauge</code><span>Goes up and down · queue depth, active sessions, memory</span></div>
-      <div class="metric-line"><code>Histogram</code><span>Counts observations in buckets · latency, size</span></div>
+      <div class="metric-line"><code>Histogram</code><span>Counts observations in buckets · latency, size · deep dive in three slides</span></div>
       <p class="lede rule"><span class="task-accent">Default:</span> start with counters. Add histograms only when a distribution changes a decision.</p>
       <aside class="sources">Source: <a href="https://prometheus.io/docs/concepts/metric_types/">Prometheus metric types</a></aside>
     </section>
 
-    <section class="slide" id="slide-15" role="group" aria-roledescription="slide" aria-label="15 of 33">
-      <p class="eyebrow">Labels</p>
-      <h2>Every label combination becomes a time series</h2>
-      <div class="columns rule">
-        <div><h3 class="success">Bounded labels</h3><ul class="big-list"><li>HTTP method</li><li>Status class</li><li>Known operation</li><li>Deployment environment</li></ul></div>
-        <div><h3 class="danger">Unbounded labels</h3><ul class="big-list"><li>User ID</li><li>Email address</li><li>Raw request path</li><li>Request or trace ID</li></ul></div>
-      </div>
-      <p class="lede">Cardinality multiplies storage, memory, query cost, and confusion.</p>
-      <aside class="sources">Source: <a href="https://prometheus.io/docs/practices/naming/">Prometheus metric and label naming</a></aside>
-    </section>
-
-    <section class="slide wide" id="slide-16" role="group" aria-roledescription="slide" aria-label="16 of 33">
+    <section class="slide wide" id="slide-14" role="group" aria-roledescription="slide" aria-label="14 of 39">
       <p class="eyebrow">PromQL mental model</p>
       <h2>A selector returns time series</h2>
       <div class="code-wrap"><pre data-copy><code># One metric family
@@ -246,7 +224,20 @@ sum by (status) (django_http_responses_total_by_status_total)</code></pre></div>
       <aside class="sources">Source: <a href="https://prometheus.io/docs/prometheus/latest/querying/basics/">PromQL basics</a></aside>
     </section>
 
-    <section class="slide wide" id="slide-17" role="group" aria-roledescription="slide" aria-label="17 of 33">
+    <section class="slide wide" id="slide-15" role="group" aria-roledescription="slide" aria-label="15 of 39">
+      <p class="eyebrow">The query, dissected</p>
+      <h2>Exactly what the first query does, step by step</h2>
+      <div class="code-wrap"><pre data-copy><code>sum by (status) (
+  rate(django_http_responses_total_by_status_total[5m])
+)</code></pre></div>
+      <div class="metric-line"><code>1 · selector</code><span><strong>django_http_responses_total_by_status_total</strong> returns <em>every</em> series with this name—say 2 pods × 3 statuses = 6 series</span></div>
+      <div class="metric-line"><code>2 · [5m]</code><span>turns each into a <strong>range vector</strong>: the samples of the last five minutes, e.g. 10 samples per series</span></div>
+      <div class="metric-line"><code>3 · rate(…)</code><span>per series: (last − first) ÷ 300s → requests <em>per second</em>; it also survives pod restarts, where a counter drops back to 0</span></div>
+      <div class="metric-line"><code>4 · sum by (status)</code><span>adds the per-pod series with the same status together → one series per status code</span></div>
+      <p class="lede rule">Worked number: pod A counted 1000 → 1120 requests in five minutes. rate = 120 ÷ 300 s = <strong>0.4 req/s</strong>. Sum across three pods, and <code>{status="200"}</code> is your total traffic.</p>
+    </section>
+
+    <section class="slide wide" id="slide-16" role="group" aria-roledescription="slide" aria-label="16 of 39">
       <p class="eyebrow">Rates and ratios</p>
       <h2>Counters become useful after <span class="term">rate()</span></h2>
       <div class="code-wrap"><pre data-copy><code># Responses per second by status
@@ -257,13 +248,35 @@ sum by (status) (
 # Fraction of responses that are 5xx
 sum(rate(django_http_responses_total_by_status_total{status=~"5.."}[5m]))
 /
-clamp_min(sum(rate(django_http_responses_total_by_status_total[5m])), 1)</code></pre></div>
-      <p class="muted">Use a longer range when traffic is sparse. A rate over too few samples is noise.</p>
+sum(rate(django_http_responses_total_by_status_total[5m]))</code></pre></div>
+      <ul class="big-list rule">
+        <li>The <strong>ratio</strong> is a number between 0 and 1—multiply by 100 in Grafana for a percentage.</li>
+        <li>With no traffic at all, the denominator is 0 and the query returns <em>no data</em>—which is honest: no requests means no error ratio to report.</li>
+        <li>Use a longer range when traffic is sparse. A rate over too few samples is noise.</li>
+      </ul>
     </section>
 
-    <section class="slide wide" id="slide-18" role="group" aria-roledescription="slide" aria-label="18 of 33">
-      <p class="eyebrow">Latency</p>
-      <h2>Histograms make fleet-wide percentiles possible</h2>
+    <section class="slide wide" id="slide-17" role="group" aria-roledescription="slide" aria-label="17 of 39">
+      <p class="eyebrow">Histograms · what is this?</p>
+      <h2>A histogram counts observations into pre-declared buckets</h2>
+      <p class="lede">The app does not record each latency. It decides bucket borders <em>at instrumenting time</em>, and exposes <strong>cumulative counters</strong>: how many observations were ≤ each boundary. Prometheus stores three families:</p>
+      <div class="code-wrap"><pre data-copy><code>http_request_duration_seconds_bucket{le="0.1"}   8    ← 8 requests took ≤ 0.1 s
+http_request_duration_seconds_bucket{le="0.5"}  14    ← cumulative: 8 + 6 more
+http_request_duration_seconds_bucket{le="1"}    15    ← 1 request in (0.5, 1]
+http_request_duration_seconds_bucket{le="+Inf"} 16    ← every observation
+http_request_duration_seconds_count             16    ← same as the +Inf bucket
+http_request_duration_seconds_sum              6.2    ← total duration, for the average</code></pre></div>
+      <ul class="big-list rule">
+        <li><strong>How it works:</strong> each observation increments <em>every bucket whose bound is ≥ the value</em>—that is why the numbers only grow within one scrape (cumulative).</li>
+        <li><strong>The <code>le</code> label</strong> (“less than or equal”) is the bucket’s upper bound; buckets are fixed when the code is written.</li>
+        <li>Reading the numbers: 8 requests ≤ 0.1 s, 6 more between 0.1–0.5 s, 1 between 0.5–1 s, 16 requests total, summed 6.2 s.</li>
+      </ul>
+      <aside class="sources">Source: <a href="https://prometheus.io/docs/concepts/metric_types/#histogram">Prometheus histogram type</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-18" role="group" aria-roledescription="slide" aria-label="18 of 39">
+      <p class="eyebrow">Histograms · how it shows on the graph</p>
+      <h2>histogram_quantile turns buckets into a p95 line</h2>
       <div class="code-wrap"><pre data-copy><code>histogram_quantile(
   0.95,
   sum by (le) (
@@ -272,11 +285,41 @@ clamp_min(sum(rate(django_http_responses_total_by_status_total[5m])), 1)</code><
     )
   )
 )</code></pre></div>
-      <p class="lede"><span class="term">p95 = 0.42</span> means 95% of observed requests completed within approximately 0.42 seconds.</p>
+      <ul class="big-list rule">
+        <li><strong>rate(bucket[5m])</strong> → how many requests <em>per second</em> fall into each bucket.</li>
+        <li><strong>sum by (le)</strong> merges all pods so the percentile is fleet-wide, not per-pod.</li>
+        <li><strong>histogram_quantile(0.95, …)</strong> finds the bucket where the 95th request falls and interpolates inside it → one line per group on the graph: the estimated p95 over time.</li>
+      </ul>
+      <p class="lede rule"><span class="term">p95 = 0.42</span> means 95% of observed requests completed within approximately 0.42 seconds.</p>
+    </section>
+
+    <section class="slide wide" id="slide-19" role="group" aria-roledescription="slide" aria-label="19 of 39">
+      <p class="eyebrow">Histograms · when to use them</p>
+      <h2>Use a histogram when the average hides the tail</h2>
+      <div class="columns rule">
+        <div>
+          <h3 class="success">Reach for one when</h3>
+          <ul class="big-list">
+            <li>An SLO promises “95% of requests under X”—percentiles are the product</li>
+            <li>A slow minority hurts users while the average looks fine</li>
+            <li>You measure durations or sizes: latency, query time, payload size</li>
+            <li>You need <code>_sum</code>/<code>_count</code> to compute an average yourself</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="danger">Skip it when</h3>
+          <ul class="big-list">
+            <li>A counter or gauge already answers the question</li>
+            <li>Nobody acts on the tail—“distribution changes a decision” is the bar</li>
+            <li>Every bucket × label combination is a time series; cost multiplies</li>
+          </ul>
+        </div>
+      </div>
+      <p class="lede rule">Know its limits: the p95 is an <strong>estimate</strong> interpolated inside a bucket (error ≤ bucket width), the buckets are chosen up front, and it cannot give you the exact maximum.</p>
       <aside class="sources">Source: <a href="https://prometheus.io/docs/practices/histograms/">Prometheus histograms and summaries</a></aside>
     </section>
 
-    <section class="slide wide" id="slide-19" role="group" aria-roledescription="slide" aria-label="19 of 33">
+    <section class="slide wide" id="slide-20" role="group" aria-roledescription="slide" aria-label="20 of 39">
       <p class="eyebrow">Recording rules</p>
       <h2>Precompute an expression into a new metric</h2>
       <div class="visual-split">
@@ -299,7 +342,7 @@ clamp_min(sum(rate(django_http_responses_total_by_status_total[5m])), 1)</code><
       <aside class="sources">Source: <a href="https://prometheus.io/docs/prometheus/latest/configuration/recording_rules/">Prometheus recording rules</a></aside>
     </section>
 
-    <section class="slide" id="slide-20" role="group" aria-roledescription="slide" aria-label="20 of 33">
+    <section class="slide" id="slide-21" role="group" aria-roledescription="slide" aria-label="21 of 39">
       <p class="eyebrow">Exporters</p>
       <h2>An exporter translates state into metrics</h2>
       <p class="lede">It reads something that does not already expose Prometheus metrics, then serves a text endpoint that Prometheus can scrape.</p>
@@ -325,7 +368,7 @@ clamp_min(sum(rate(django_http_responses_total_by_status_total[5m])), 1)</code><
       <aside class="sources">Source: <a href="https://prometheus.io/docs/instrumenting/exporters/">Prometheus exporters and integrations</a></aside>
     </section>
 
-    <section class="slide" id="slide-21" role="group" aria-roledescription="slide" aria-label="21 of 33">
+    <section class="slide" id="slide-22" role="group" aria-roledescription="slide" aria-label="22 of 39">
       <p class="eyebrow">Exporters already in your cluster</p>
       <h2>Different targets answer different questions</h2>
       <div class="metric-line"><code>node-exporter</code><span>Whitebox for Linux—<strong>node_cpu_seconds_total</strong>: is the node busy?</span></div>
@@ -334,24 +377,100 @@ clamp_min(sum(rate(django_http_responses_total_by_status_total[5m])), 1)</code><
       <p class="lede rule">An exporter sees its source. It does not magically understand your business.</p>
     </section>
 
-    <section class="slide" id="slide-22" role="group" aria-roledescription="slide" aria-label="22 of 33">
+    <section class="slide" id="slide-23" role="group" aria-roledescription="slide" aria-label="23 of 39">
       <p class="eyebrow">Four sources people mix up</p>
       <h2>Kubelet, cAdvisor, metrics-server, kube-state-metrics</h2>
       <div class="metric-line"><code>kubelet</code><span>The agent on every node · serves node and runtime state at <strong>:10250/metrics</strong> · scraped by Prometheus</span></div>
       <div class="metric-line"><code>cAdvisor</code><span>Embedded in the kubelet · per-container CPU, memory, network (<strong>container_*</strong>) · resource <em>usage</em></span></div>
       <div class="metric-line"><code>metrics-server</code><span>Aggregator for <strong>kubectl top</strong> and the HPA · keeps only the latest values · not a store, not for dashboards</span></div>
       <div class="metric-line"><code>kube-state-metrics</code><span>Watches the API server · replicas, pending pods, requests and limits · object <em>truth</em>, not usage</span></div>
-      <p class="lede rule">Usage numbers come from kubelet and cAdvisor. Object state comes from kube-state-metrics. metrics-server feeds autoscaling, not Grafana.</p>
+      <p class="lede rule">The next four slides are the field guide: the real metric names each one exposes. Asked once, answered forever.</p>
       <aside class="sources">Sources: <a href="https://github.com/kubernetes/kube-state-metrics">kube-state-metrics</a> · <a href="https://github.com/kubernetes-sigs/metrics-server">metrics-server</a></aside>
     </section>
 
-    <section class="slide center" id="slide-23" role="group" aria-roledescription="slide" aria-label="23 of 33">
+    <section class="slide wide" id="slide-24" role="group" aria-roledescription="slide" aria-label="24 of 39">
+      <p class="eyebrow">Field guide 1 of 4</p>
+      <h2>The kubelet — the node’s agent, port 10250</h2>
+      <p class="lede">Every node runs one kubelet; its <strong>/metrics</strong> speaks about itself and its work:</p>
+      <div class="metric-line"><code>runtime operations</code><span><strong>kubelet_runtime_operations_total</strong>, <strong>…_errors_total</strong> — CRI calls to the container runtime: image pulled, container started, stopped</span></div>
+      <div class="metric-line"><code>pod lifecycle</code><span><strong>kubelet_pod_start_duration_seconds</strong> — how long pods take to start · <strong>kubelet_pleg_relist_duration_seconds</strong> — is the node keeping up with pod events?</span></div>
+      <div class="metric-line"><code>volumes</code><span><strong>kubelet_volume_stats_available_bytes</strong>, <strong>…_capacity_bytes</strong> — actual disk usage of your PVCs</span></div>
+      <div class="metric-line"><code>its own work</code><span><strong>kubelet_request_duration_seconds</strong> (calls to the API server) · plus Go runtime: <strong>go_goroutines</strong>, <strong>process_*</strong></span></div>
+      <p class="lede rule">The question it answers: <em>“Is the kubelet healthy? Are pods starting fast? Is PLEG lagging?”</em></p>
+    </section>
+
+    <section class="slide wide" id="slide-25" role="group" aria-roledescription="slide" aria-label="25 of 39">
+      <p class="eyebrow">Field guide 2 of 4</p>
+      <h2>cAdvisor — embedded in the kubelet, /metrics/cadvisor</h2>
+      <p class="lede">Per-container resource <em>usage</em>, straight from the kernel’s cgroups:</p>
+      <div class="metric-line"><code>cpu</code><span><strong>container_cpu_usage_seconds_total</strong> — a counter; <code>rate()</code> turns it into cores used · <strong>container_cpu_cfs_throttled_periods_total</strong> — is the container being throttled?</span></div>
+      <div class="metric-line"><code>memory</code><span><strong>container_memory_working_set_bytes</strong> — the number the OOM killer acts on · also <strong>usage_bytes</strong>, <strong>rss</strong>, <strong>cache</strong></span></div>
+      <div class="metric-line"><code>network</code><span><strong>container_network_receive_bytes_total</strong>, <strong>…transmit_bytes_total</strong>, packet and error counters</span></div>
+      <div class="metric-line"><code>disk</code><span><strong>container_fs_reads_bytes_total</strong>, <strong>…writes_bytes_total</strong> — filesystem I/O per container</span></div>
+      <p class="lede rule">Every series carries <code>pod</code>, <code>namespace</code>, <code>container</code>, <code>image</code> labels; the <code>id="/"</code> rows are node-level totals. It answers: <em>“How much is this container actually using?”</em></p>
+    </section>
+
+    <section class="slide wide" id="slide-26" role="group" aria-roledescription="slide" aria-label="26 of 39">
+      <p class="eyebrow">Field guide 3 of 4</p>
+      <h2>kube-state-metrics — Kubernetes object truth</h2>
+      <p class="lede">It watches the API server and turns object state into metrics—no runtime numbers, pure inventory:</p>
+      <div class="metric-line"><code>pods</code><span><strong>kube_pod_status_phase</strong> (pending/running…), <strong>kube_pod_container_status_restarts_total</strong>, <strong>kube_pod_container_status_waiting</strong></span></div>
+      <div class="metric-line"><code>workloads</code><span><strong>kube_deployment_spec_replicas</strong> vs <strong>kube_deployment_status_replicas_available</strong> — desired vs actual · also kube_statefulset_*, kube_daemonset_*</span></div>
+      <div class="metric-line"><code>resources</code><span><strong>kube_pod_container_resource_requests</strong> / <strong>…limits</strong> — the CPU and memory you <em>promised</em>, not what you use</span></div>
+      <div class="metric-line"><code>everything else</code><span><strong>kube_node_status_condition</strong>, <strong>kube_job_status_failed</strong>, <strong>kube_hpa_status_current_replicas</strong>, <strong>kube_persistentvolumeclaim_status_phase</strong></span></div>
+      <p class="lede rule">It answers: <em>“What does Kubernetes think is happening?”</em> — object truth, not usage.</p>
+    </section>
+
+    <section class="slide wide" id="slide-27" role="group" aria-roledescription="slide" aria-label="27 of 39">
+      <p class="eyebrow">Field guide 4 of 4</p>
+      <h2>metrics-server — autoscaler fuel, not a dashboard source</h2>
+      <div class="pipeline" aria-label="metrics-server data chain">
+        <div class="node">container<br>runtime</div><span class="arrow">→</span>
+        <div class="node">cAdvisor<br><span class="muted">inside kubelet</span></div><span class="arrow">→</span>
+        <div class="node">kubelet<br><span class="muted">/stats/summary (JSON) · /metrics/resource on ≥0.6</span></div><span class="arrow">→</span>
+        <div class="node"><strong>metrics-server</strong><br><span class="muted">in-memory, latest only</span></div><span class="arrow">→</span>
+        <div class="node">kubectl top<br>HPA · VPA</div>
+      </div>
+      <ul class="big-list rule">
+        <li><strong>Where its data comes from:</strong> the kubelet’s summary endpoint—the same cAdvisor internals behind <code>container_*</code> metrics, served as pre-computed snapshots instead of raw counters.</li>
+        <li><strong>What it is not:</strong> not a Prometheus target, not a store. It keeps the last few minutes and serves the <code>metrics.k8s.io</code> API.</li>
+        <li><strong>Consumers:</strong> <code>kubectl top</code>, the Horizontal Pod Autoscaler, the VPA. Prometheus <em>never</em> reads it—two pipelines that never touch.</li>
+      </ul>
+    </section>
+
+    <section class="slide wide" id="slide-28" role="group" aria-roledescription="slide" aria-label="28 of 39">
+      <p class="eyebrow">A relabeling filter you will meet</p>
+      <h2>Stamp a flag, then keep only the flag</h2>
+      <div class="visual-split">
+        <div class="sentence-stack compact">
+          <p><strong>Rules 1–2 are an OR:</strong> each checks one label and, on a match, stamps a temporary label <code>__keep = "true"</code>.</p>
+          <p><strong>Rule 3 enforces it:</strong> <code>action: keep</code> drops every sample where the flag was never set.</p>
+          <p><strong>Net effect:</strong> keep only system namespaces <em>or</em> marketplace/dbaas workloads; everything else is discarded before storage.</p>
+        </div>
+        <div class="code-wrap"><pre data-copy><code>- action: replace
+  source_labels: [origin_namespace]
+  regex: "(kube-system|.*-system|platform|platform-ds)"
+  target_label: __keep
+  replacement: "true"
+- action: replace
+  source_labels: [resource_owner_type]
+  regex: "(marketplace|dbaas)"
+  target_label: __keep
+  replacement: "true"
+- action: keep
+  source_labels: [__keep]
+  regex: "true"</code></pre></div>
+      </div>
+      <ul class="big-list"><li>Labels starting with <code>__</code> are internal—stripped after relabeling; that’s why the flag pattern works.</li><li><span class="term">Watch out:</span> a metric with <em>neither</em> label gets no flag and is silently dropped.</li></ul>
+    </section>
+
+    <section class="slide center" id="slide-29" role="group" aria-roledescription="slide" aria-label="29 of 39">
       <p class="eyebrow">Part 2 of 2</p>
       <h1>Hands on</h1>
       <p class="lede muted">Kubernetes: install the stack, expose /metrics, deploy exporters</p>
     </section>
 
-    <section class="slide wide" id="slide-24" role="group" aria-roledescription="slide" aria-label="24 of 33">
+    <section class="slide wide" id="slide-30" role="group" aria-roledescription="slide" aria-label="30 of 39">
       <p class="eyebrow">Run it</p>
       <h2>Install the stack once</h2>
       <div class="code-wrap"><pre data-copy><code>helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
@@ -368,7 +487,7 @@ kubectl get pods -n monitoring --watch</code></pre></div>
       <aside class="sources">Source: <a href="https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack">kube-prometheus-stack chart</a></aside>
     </section>
 
-    <section class="slide" id="slide-25" role="group" aria-roledescription="slide" aria-label="25 of 33">
+    <section class="slide" id="slide-31" role="group" aria-roledescription="slide" aria-label="31 of 39">
       <p class="task-label">Live task 1 · Install and map</p>
       <h2>Name every component and its one job</h2>
       <div class="task-grid rule">
@@ -385,7 +504,7 @@ kubectl get pods -n monitoring --watch</code></pre></div>
       </div>
     </section>
 
-    <section class="slide wide" id="slide-26" role="group" aria-roledescription="slide" aria-label="26 of 33">
+    <section class="slide wide" id="slide-32" role="group" aria-roledescription="slide" aria-label="32 of 39">
       <p class="eyebrow">Instrumentation</p>
       <h2>Expose /metrics from Django with three small changes</h2>
       <div class="code-wrap"><pre data-copy><code>python -m pip install django-prometheus
@@ -405,7 +524,7 @@ urlpatterns = [
       <aside class="sources">Source: <a href="https://github.com/django-commons/django-prometheus">django-prometheus quickstart</a></aside>
     </section>
 
-    <section class="slide" id="slide-27" role="group" aria-roledescription="slide" aria-label="27 of 33">
+    <section class="slide" id="slide-33" role="group" aria-roledescription="slide" aria-label="33 of 39">
       <p class="task-label">Live task 2 · Expose and connect</p>
       <h2>Put your app’s metric in Prometheus</h2>
       <div class="task-grid rule">
@@ -414,7 +533,7 @@ urlpatterns = [
       </div>
     </section>
 
-    <section class="slide wide" id="slide-28" role="group" aria-roledescription="slide" aria-label="28 of 33">
+    <section class="slide wide" id="slide-34" role="group" aria-roledescription="slide" aria-label="34 of 39">
       <p class="eyebrow">Grafana</p>
       <h2>The chart already connects Grafana to Prometheus</h2>
       <div class="code-wrap"><pre data-copy><code># Open Grafana
@@ -430,7 +549,7 @@ kubectl -n monitoring get secret kps-grafana \
       <aside class="sources">Source: <a href="https://grafana.com/docs/grafana/latest/datasources/prometheus/">Grafana and Prometheus</a></aside>
     </section>
 
-    <section class="slide wide" id="slide-29" role="group" aria-roledescription="slide" aria-label="29 of 33">
+    <section class="slide wide" id="slide-35" role="group" aria-roledescription="slide" aria-label="35 of 39">
       <p class="eyebrow">Blackbox monitoring</p>
       <h2>Deploy the blackbox-exporter and probe your app</h2>
       <div class="visual-split">
@@ -458,7 +577,7 @@ spec:
       <aside class="sources">Source: <a href="https://github.com/prometheus/blackbox_exporter">blackbox_exporter</a></aside>
     </section>
 
-    <section class="slide" id="slide-30" role="group" aria-roledescription="slide" aria-label="30 of 33">
+    <section class="slide" id="slide-36" role="group" aria-roledescription="slide" aria-label="36 of 39">
       <p class="task-label">Live task 3 · Deploy an exporter</p>
       <h2>Probe your app from the outside</h2>
       <div class="task-grid rule">
@@ -467,7 +586,7 @@ spec:
       </div>
     </section>
 
-    <section class="slide" id="slide-31" role="group" aria-roledescription="slide" aria-label="31 of 33">
+    <section class="slide" id="slide-37" role="group" aria-roledescription="slide" aria-label="37 of 39">
       <p class="task-label">Homework 4 · Query and record</p>
       <h2>Four questions, one recording rule, one panel</h2>
       <div class="task-grid rule">
@@ -476,7 +595,7 @@ spec:
       </div>
     </section>
 
-    <section class="slide" id="slide-32" role="group" aria-roledescription="slide" aria-label="32 of 33">
+    <section class="slide" id="slide-38" role="group" aria-roledescription="slide" aria-label="38 of 39">
       <p class="task-label">Homework 5 · Whitebox monitoring</p>
       <h2>Measure something only your code knows</h2>
       <div class="task-grid rule">
@@ -485,7 +604,7 @@ spec:
       </div>
     </section>
 
-    <section class="slide center" id="slide-33" role="group" aria-roledescription="slide" aria-label="33 of 33">
+    <section class="slide center" id="slide-39" role="group" aria-roledescription="slide" aria-label="39 of 39">
       <p class="eyebrow">You built the first half</p>
       <h2>Instrument, expose, scrape, store, query, visualize</h2>
       <div class="pipeline" aria-label="Completed workshop pipeline">
@@ -504,7 +623,7 @@ spec:
   <p class="hint" aria-hidden="true">← → navigate · F fullscreen</p>
   <nav class="chrome" aria-label="Slide controls">
     <button class="nav-button" id="previous" type="button" aria-label="Previous slide">←</button>
-    <output class="counter" id="counter" aria-live="polite">01 / 33</output>
+    <output class="counter" id="counter" aria-live="polite">01 / 39</output>
     <button class="nav-button" id="next" type="button" aria-label="Next slide">→</button>
     <button class="nav-button" id="fullscreen" type="button" aria-label="Toggle fullscreen">⛶</button>
   </nav>
@@ -569,7 +688,7 @@ spec:
 
     function highlightCode(text) {
       const escaped = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-      const tokens = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[^\n]*|--[\w-]+|\b(?:apiVersion|kind|metadata|namespace|spec|selector|matchLabels|endpoints|port|path|interval|groups|rules|record|expr|module|prober|targets|jobName|staticConfig|for|labels|severity|from|import|Counter|Gauge|INSTALLED_APPS|MIDDLEWARE|urlpatterns|sum|rate|increase|histogram_quantile|clamp_min|helm|kubectl|python|curl|base64)\b|\b\d+(?:\.\d+)?(?:ms|s|m|h)?\b|\/[\w./-]+)/g;
+      const tokens = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[^\n]*|--[\w-]+|\b(?:apiVersion|kind|metadata|namespace|spec|selector|matchLabels|endpoints|port|path|interval|groups|rules|record|expr|module|prober|targets|jobName|staticConfig|for|labels|severity|from|import|Counter|Gauge|INSTALLED_APPS|MIDDLEWARE|urlpatterns|sum|rate|increase|histogram_quantile|helm|kubectl|python|curl|base64)\b|\b\d+(?:\.\d+)?(?:ms|s|m|h)?\b|\/[\w./-]+)/g;
       return escaped.replace(tokens, token => {
         const type = token.startsWith('#') ? 'comment'
           : /^['"]/.test(token) ? 'string'
