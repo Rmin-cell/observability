@@ -1,0 +1,35 @@
+# Loki — workshop profile
+# Single binary, filesystem storage, one day of retention.
+# HA and object storage are deliberately out of scope for the lab.
+deploymentMode: SingleBinary
+singleBinary:
+  replicas: 1
+
+loki:
+  commonConfig:
+    replication_factor: 1   # one copy of every chunk — lab only
+  storage:
+    type: filesystem        # chunks and index on a volume, not S3
+  limits_config:
+    retention_period: 24h   # compactor deletes chunks older than this
+  # the source of truth for the architecture slide: no HA layers here
+
+gateway:
+  enabled: false            # query the single binary directly on :3100
+
+test:
+  enabled: false
+lokiCanary:
+  enabled: false
+monitoring:
+  selfMonitoring:
+    enabled: false
+    grafanaAgent:
+      installOperator: false
+  lokiCanary:
+    enabled: false
+
+# Grafana itself is installed once for the whole phase set —
+# reuse the phase-1/phase-2 release if it is still running.
+grafana:
+  enabled: false

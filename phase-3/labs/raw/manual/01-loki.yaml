@@ -1,0 +1,114 @@
+# Loki single binary, the manual way — what the helm chart renders for you.
+# Read it top to bottom after `helm get values loki -n monitoring` to map
+# each values key to the object it became.
+#
+# 01 ConfigMap   — loki.yaml: the whole component map in one file
+# 02 StatefulSet — one pod: distributor + ingester + querier in one process
+# 03 Service     — http://loki.monitoring.svc:3100, what Vector pushes to
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: loki-config
+  namespace: monitoring
+  labels:
+    app: loki
+data:
+  loki.yaml: |
+    auth_enabled: false          # lab: no tenant headers; prod: X-Scope-OrgID
+    server:
+      http_listen_port: 3100
+
+    common:
+      path_prefix: /loki
+      replication_factor: 1      # must match the single replica
+      ring:
+        kvstore:
+          store: inmemory        # one node, no shared ring store needed
+      storage:
+        filesystem:
+          chunks_directory: /loki/chunks
+          rules_directory: /loki/rules
+
+    schema_config:
+      configs:
+        - from: "2020-10-24"     # chunks from this date onward use tsdb
+          store: tsdb            # the current index store
+          object_store: filesystem
+          schema: v13
+          index:
+            prefix: index_
+            period: 24h
+
+    storage_config:
+      filesystem:
+        directory: /loki/chunks
+
+    limits_config:
+      retention_period: 24h      # compactor deletes anything older
+
+    compactor:
+      working_directory: /loki/compactor
+      retention_enabled: true    # without this, retention_period does nothing
+      delete_request_store: filesystem
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: loki
+  namespace: monitoring
+  labels:
+    app: loki
+spec:
+  replicas: 1
+  serviceName: loki
+  selector:
+    matchLabels:
+      app: loki
+  template:
+    metadata:
+      labels:
+        app: loki
+    spec:
+      containers:
+        - name: loki
+          image: grafana/loki:3.4.2
+          args: ["-config.file=/etc/loki/loki.yaml"]
+          ports:
+            - containerPort: 3100
+              name: http
+          volumeMounts:
+            - name: config
+              mountPath: /etc/loki
+            - name: storage            # emptyDir: ephemeral like the lab
+              mountPath: /loki         # ponytail: swap to a PVC before keeping data
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 3100
+            initialDelaySeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+      volumes:
+        - name: config
+          configMap:
+            name: loki-config
+        - name: storage
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: loki
+  namespace: monitoring
+  labels:
+    app: loki
+spec:
+  selector:
+    app: loki
+  ports:
+    - name: http
+      port: 3100
+      targetPort: 3100

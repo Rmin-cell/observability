@@ -1,0 +1,46 @@
+# Vector — workshop profile
+# role: Agent renders a DaemonSet: one collector pod per node.
+# The chart wires RBAC (list/watch pods) and the /var/log/pods
+# hostPath mount for you — verify with the commands on slide 23.
+role: Agent
+
+customConfig:
+  data_dir: /vector-data-dir   # checkpoints + disk buffer when Loki is down
+
+  sources:
+    k8s_logs:
+      type: kubernetes_logs
+      # do not ship the collector's own logs — no feedback loops
+      exclude_paths_glob: ["/var/log/pods/**vector**"]
+
+  transforms:
+    # promote the kubernetes metadata Vector already attached
+    # into plain fields, so they become readable Loki labels
+    default_labels:
+      type: remap
+      inputs: [k8s_logs]
+      source: |
+        .namespace = .kubernetes.namespace
+        .pod       = .kubernetes.pod_name
+        .app       = .kubernetes.labels.app
+
+    # homework 2 reference: the label bomb lives in the body,
+    # never in the labels. user_id stays a JSON field.
+    keep_body_intact:
+      type: remap
+      inputs: [default_labels]
+      source: |
+        del(.kubernetes)
+
+  sinks:
+    loki:
+      type: loki
+      inputs: [keep_body_intact]
+      endpoint: http://loki.monitoring.svc:3100
+      encoding:
+        codec: json
+      labels:
+        namespace: "{{ namespace }}"
+        pod: "{{ pod }}"
+        app: "{{ app }}"
+      out_of_order_action: accept

@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hamamooz · Observability Phase 3</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="deck" aria-label="Observability Phase 3 slideshow">
+
+    <section class="slide center cover active" id="slide-1" role="group" aria-roledescription="slide" aria-label="1 of 31">
+      <p class="eyebrow">Hamamooz · Observability phase 3</p>
+      <h1>Read every log, without drowning in them</h1>
+      <p class="lede muted">container stdout → Vector → Loki → LogQL in Grafana</p>
+    </section>
+
+    <section class="slide wide" id="slide-2" role="group" aria-roledescription="slide" aria-label="2 of 31">
+      <p class="eyebrow">The roadmap</p>
+      <h2>Three phases, one path from metrics to logs</h2>
+      <div class="columns three rule">
+        <div>
+          <h3 class="muted">Phase 1 · done</h3>
+          <p class="lede muted">The metrics path</p>
+          <ul class="big-list">
+            <li>Observability and the three signals</li>
+            <li>Prometheus pulls and stores samples</li>
+            <li>PromQL, histograms, exporters</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="muted">Phase 2 · done</h3>
+          <p class="lede muted">Scale and act on metrics</p>
+          <ul class="big-list">
+            <li>VictoriaMetrics, VMAgent, VMSingle</li>
+            <li>Alerting with VMAlert and Alertmanager</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="success">Phase 3 · today</h3>
+          <p class="lede muted">The logs path</p>
+          <ul class="big-list">
+            <li>Where Kubernetes writes container logs</li>
+            <li>Vector collects, transforms, ships</li>
+            <li>Loki stores; LogQL answers</li>
+          </ul>
+        </div>
+      </div>
+      <p class="lede rule">Phase 1 said: metrics tell you something is wrong. Today you build the half that tells you what exactly happened.</p>
+    </section>
+
+    <section class="slide wide text-stage" id="slide-3" role="group" aria-roledescription="slide" aria-label="3 of 31">
+      <p class="eyebrow">Today’s outcome</p>
+      <h2>You will build the whole logs path</h2>
+      <div class="sentence-stack">
+        <p><strong>Explain</strong> where Kubernetes writes container logs and who collects them.</p>
+        <p><strong>Deploy</strong> a Vector DaemonSet that tails every pod on every node.</p>
+        <p><strong>Store</strong> the lines in Loki with labels you can afford.</p>
+        <p><strong>Query</strong> them with LogQL from Grafana Explore—and alert on them.</p>
+      </div>
+    </section>
+
+    <section class="slide center" id="slide-4" role="group" aria-roledescription="slide" aria-label="4 of 31">
+      <p class="eyebrow">Part 1 of 2</p>
+      <h1>Theory</h1>
+      <p class="lede muted">Concepts first—eight slides, then your own cluster</p>
+    </section>
+
+    <section class="slide" id="slide-5" role="group" aria-roledescription="slide" aria-label="5 of 31">
+      <p class="eyebrow">Where logs live</p>
+      <h2>The runtime writes them; the kubelet serves them</h2>
+      <div class="metric-line"><code>/var/log/pods/&lt;ns&gt;_&lt;pod&gt;_&lt;uid&gt;/&lt;container&gt;/0.log</code><span>The real files—CRI format, written by the container runtime</span></div>
+      <div class="metric-line"><code>/var/log/containers/*.log</code><span>Symlinks pointing into the files above</span></div>
+      <div class="metric-line"><code>kubectl logs</code><span>Asks the kubelet <span class="term">:10250/containerLogs</span>, which reads those files</span></div>
+      <p class="lede rule">Logs never leave the node by themselves. Until a collector tails them, they live—and die—on local disk.</p>
+      <aside class="sources">Source: <a href="https://kubernetes.io/docs/concepts/cluster-administration/logging/">Kubernetes logging architecture</a></aside>
+    </section>
+
+    <section class="slide" id="slide-6" role="group" aria-roledescription="slide" aria-label="6 of 31">
+      <p class="eyebrow">Three ways out</p>
+      <h2>Only one of them scales without per-app work</h2>
+      <div class="columns three rule">
+        <div>
+          <h3>App pushes</h3>
+          <ul class="big-list">
+            <li>The app ships its own logs</li>
+            <li>Needs a client library per language</li>
+            <li>Crash = logs lost with the process</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Sidecar</h3>
+          <ul class="big-list">
+            <li>One extra container per pod</li>
+            <li>Streams or aggregates for that pod</li>
+            <li>Doubles resources per workload</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="success">Node agent</h3>
+          <ul class="big-list">
+            <li>One DaemonSet per node</li>
+            <li>Tails <span class="term">/var/log/pods</span> for every pod</li>
+            <li>Apps stay dumb—they just write stdout</li>
+          </ul>
+        </div>
+      </div>
+      <p class="lede">We run a node agent. Unlike Prometheus, you do not pull logs—you tail files. Nothing in the app changes.</p>
+    </section>
+
+    <section class="slide" id="slide-7" role="group" aria-roledescription="slide" aria-label="7 of 31">
+      <p class="eyebrow">Why Vector</p>
+      <h2>A collector that never becomes the bottleneck</h2>
+      <ul class="big-list rule">
+        <li><span class="term">One Rust binary</span>—a few MB, no JVM, memory-bounded with backpressure.</li>
+        <li><span class="term">Disk-backed checkpoints</span>—a dead collector resumes exactly where it stopped.</li>
+        <li><span class="term">kubernetes_logs source</span> discovers pods, merges CRI multiline, and attaches pod metadata for you.</li>
+        <li><span class="term">VRL</span>—one language for parse, filter, enrich, and route, tested locally with <span class="term">vector vrl</span>.</li>
+      </ul>
+      <p class="lede">Promtail did this job for years; Vector does the same job with a general pipeline you can reuse for every other log destination later.</p>
+      <aside class="sources">Sources: <a href="https://vector.dev/docs/about/what-is-vector/">Vector overview</a> · <a href="https://vector.dev/docs/reference/configuration/sources/kubernetes_logs/">kubernetes_logs source</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-8" role="group" aria-roledescription="slide" aria-label="8 of 31">
+      <p class="eyebrow">Vector mental model</p>
+      <h2>Sources, transforms, sinks—one directed pipeline</h2>
+      <div class="pipeline" aria-label="Vector pipeline">
+        <div class="node"><strong>Sources</strong><br>read events in</div><span class="arrow">→</span>
+        <div class="node"><strong>Transforms</strong><br>parse · filter · enrich</div><span class="arrow">→</span>
+        <div class="node"><strong>Sinks</strong><br>ship events out</div>
+      </div>
+      <div class="columns rule">
+        <div><h3>Sources</h3><ul class="big-list"><li><span class="term">kubernetes_logs</span> tails every pod’s log files</li><li>Others: files, syslog, Kafka, HTTP</li></ul></div>
+        <div><h3>Transforms</h3><ul class="big-list"><li><span class="term">remap</span> runs VRL—parse JSON, drop noise, add fields</li><li><span class="term">filter</span>, <span class="term">route</span>, <span class="term">sample</span> branch the flow</li></ul></div>
+        <div><h3>Sinks</h3><ul class="big-list"><li><span class="term">loki</span> batches and pushes with labels</li><li>Others: console, Elastic, S3, any HTTP</li></ul></div>
+      </div>
+      <aside class="sources">Source: <a href="https://vector.dev/docs/about/concepts/">Vector concepts</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-9" role="group" aria-roledescription="slide" aria-label="9 of 31">
+      <p class="eyebrow">Vector in the cluster</p>
+      <h2>One agent per node, reading what the runtime wrote</h2>
+      <div class="pipeline" aria-label="Vector architecture">
+        <div class="node">container<br><span class="muted">0.log on disk</span></div><span class="arrow">→</span>
+        <div class="node"><strong>Vector DaemonSet</strong><br>kubernetes_logs source<br><span class="muted">tail · checkpoint</span></div><span class="arrow">→</span>
+        <div class="node">remap (VRL)<br><span class="muted">parse · drop · label</span></div><span class="arrow">→</span>
+        <div class="node">loki sink<br><span class="muted">batch · push</span></div>
+      </div>
+      <div class="columns rule">
+        <div><h3>It tails, not pulls</h3><ul class="big-list"><li>Globs <span class="term">/var/log/pods/**</span> on its own node</li><li>Saves byte offsets in its data dir</li></ul></div>
+        <div><h3>It watches the API—briefly</h3><ul class="big-list"><li>Pod → namespace, labels, owner</li><li>Metadata cached locally, not per line</li></ul></div>
+        <div><h3>It skips itself</h3><ul class="big-list"><li>Excludes its own log paths by default</li><li>No feedback loops</li></ul></div>
+      </div>
+      <aside class="sources">Source: <a href="https://vector.dev/docs/reference/configuration/sources/kubernetes_logs/">kubernetes_logs reference</a></aside>
+    </section>
+
+    <section class="slide" id="slide-10" role="group" aria-roledescription="slide" aria-label="10 of 31">
+      <p class="eyebrow">What the agent needs</p>
+      <h2>Three permissions, nothing more</h2>
+      <div class="metric-line"><code>hostPath /var/log/pods</code><span>Read access to every container log on the node</span></div>
+      <div class="metric-line"><code>RBAC pods · list/watch</code><span>Pod metadata only—names, labels, owners</span></div>
+      <div class="metric-line"><code>data dir</code><span>Disk for checkpoints and buffering when Loki is down</span></div>
+      <p class="lede rule">The agent never needs to read secrets, exec into pods, or talk to containers. If a collector asks for more, ask why.</p>
+    </section>
+
+    <section class="slide" id="slide-11" role="group" aria-roledescription="slide" aria-label="11 of 31">
+      <p class="eyebrow">Loki mental model</p>
+      <h2>Prometheus for logs—label the stream, filter the rest</h2>
+      <ul class="big-list rule">
+        <li><span class="term">Stream</span>—every unique label set is one stream; its lines are stored together.</li>
+        <li><span class="term">Index</span>—tiny: it maps a stream to its chunks, nothing per-line.</li>
+        <li><span class="term">Chunks</span>—compressed blocks of lines in object storage.</li>
+      </ul>
+      <p class="lede">That is why Loki is cheap: it never indexes your log text. You pay for labels, not for lines.</p>
+      <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/fundamentals/">Loki fundamentals</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-12" role="group" aria-roledescription="slide" aria-label="12 of 31">
+      <p class="eyebrow">Loki architecture</p>
+      <h2>Two paths: write side and read side</h2>
+      <p class="lede muted">Write path</p>
+      <div class="pipeline" aria-label="Loki write path">
+        <div class="node">Vector push<br><span class="muted">/loki/api/v1/push</span></div><span class="arrow">→</span>
+        <div class="node"><strong>Distributor</strong><br>validate · route</div><span class="arrow">→</span>
+        <div class="node"><strong>Ingester</strong><br>build chunk<br><span class="muted">WAL first</span></div><span class="arrow">→</span>
+        <div class="node">object store<br><span class="muted">chunks + index</span></div>
+      </div>
+      <p class="lede muted rule">Read path</p>
+      <div class="pipeline" aria-label="Loki read path">
+        <div class="node">Grafana<br><span class="muted">LogQL</span></div><span class="arrow">→</span>
+        <div class="node"><strong>Query frontend</strong><br>split by time</div><span class="arrow">→</span>
+        <div class="node"><strong>Querier</strong><br>index → chunks</div><span class="arrow">←</span>
+        <div class="node">store + ingester<br><span class="muted">recent chunks live here</span></div>
+      </div>
+      <div class="columns rule">
+        <div><h3>Write side</h3><ul class="big-list"><li><span class="term">Distributor</span> validates labels and routes by stream hash</li><li><span class="term">Ingester</span> holds recent chunks in memory, WAL on disk, flushes when full or old</li></ul></div>
+        <div><h3>Read side</h3><ul class="big-list"><li><span class="term">Querier</span> asks the index which streams match, then reads only those chunks</li><li><span class="term">Compactor</span> enforces retention—deletes expired chunks</li></ul></div>
+      </div>
+      <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/get-started/labels/">Loki components</a></aside>
+    </section>
+
+    <section class="slide" id="slide-13" role="group" aria-roledescription="slide" aria-label="13 of 31">
+      <p class="eyebrow">The golden rule</p>
+      <h2>Low-cardinality labels or Loki dies a slow death</h2>
+      <div class="compare">
+        <div class="side">
+          <h3 class="success">Good labels</h3>
+          <ul class="big-list">
+            <li><span class="term">namespace</span>, <span class="term">app</span>, <span class="term">pod</span></li>
+            <li><span class="term">level</span>—info, warn, error</li>
+            <li>Hundreds of values, not millions</li>
+          </ul>
+        </div>
+        <div class="vs">≠</div>
+        <div class="side">
+          <h3 class="danger">Label bombs</h3>
+          <ul class="big-list">
+            <li><span class="term">user_id</span>, <span class="term">trace_id</span>, <span class="term">request_id</span></li>
+            <li>Every value = one new stream + index entry</li>
+            <li>Chunks fragment; queries slow; memory climbs</li>
+          </ul>
+        </div>
+      </div>
+      <p class="lede rule">Label what you <em>select</em> by. Parse the rest at query time with <span class="term">| json</span>.</p>
+      <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/get-started/labels/">Labels and streams</a></aside>
+    </section>
+
+    <section class="slide wide" id="slide-14" role="group" aria-roledescription="slide" aria-label="14 of 31">
+      <p class="eyebrow">LogQL anatomy</p>
+      <h2>A selector, then a pipeline over its lines</h2>
+      <div class="code-wrap"><pre data-copy><code>{namespace="hamamooz", pod=~"web-.*"}
+  |= "ERROR"
+  | json
+  | status &gt;= 500
+  | line_format "{{.method}} {{.path}} → {{.status}}"</code></pre></div>
+      <div class="flow-copy rule">
+        <p><span>01</span><strong>Selector</strong>—labels pick the streams. This part uses the index.</p>
+        <p><span>02</span><strong>Line filter</strong>—<span class="term">|=</span> keeps lines containing the text. Cheapest, do it first.</p>
+        <p><span>03</span><strong>Parsers</strong>—<span class="term">| json</span>, <span class="term">| logfmt</span>, regex: turn text into fields.</p>
+        <p><span>04</span><strong>Shape</strong>—filter fields, reformat, or wrap into a metric with <span class="term">unwrap</span>.</p>
+      </div>
+      <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/query/">LogQL reference</a></aside>
+    </section>
+
+    <section class="slide" id="slide-15" role="group" aria-roledescription="slide" aria-label="15 of 31">
+      <p class="eyebrow">Four queries</p>
+      <h2>Four LogQL queries you will actually type</h2>
+      <div class="code-wrap"><pre data-copy><code># Everything from one namespace—latest first
+{namespace="hamamooz"}
+
+# Text filter across all pods of one app
+{namespace="hamamooz", app="web"} |= "error"
+
+# Parse JSON, keep 5xx only
+{namespace="hamamooz", app="web"} | json | status &gt;= 500
+
+# Errors per second—logs turned into a metric
+sum(rate({namespace="hamamooz", app="web"} |= "error" [5m]))</code></pre></div>
+      <p class="lede rule">Same shape as PromQL: select with labels, then aggregate. The only new skill is the line pipeline.</p>
+      <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/query/examples/">LogQL examples</a></aside>
+    </section>
+
+    <section class="slide" id="slide-16" role="group" aria-roledescription="slide" aria-label="16 of 31">
+      <p class="eyebrow">Deployment modes</p>
+      <h2>Start monolithic; split when one side hurts</h2>
+      <div class="compare">
+        <div class="side">
+          <h3>Single binary</h3>
+          <ul class="big-list">
+            <li>Every component in one process</li>
+            <li>Filesystem or object storage</li>
+            <li>Workshops, small teams—one pod to babysit</li>
+          </ul>
+        </div>
+        <div class="vs">→</div>
+        <div class="side">
+          <h3>Simple scalable</h3>
+          <ul class="big-list">
+            <li>Read, write, and backend deployments</li>
+            <li>Scale read and write independently</li>
+            <li>Object storage required</li>
+          </ul>
+        </div>
+      </div>
+      <p class="lede rule">The component map from the architecture slide does not change—only how many pods run each component does.</p>
+      <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/setup/install/helm/">Loki Helm deployment modes</a></aside>
+    </section>
+
+    <section class="slide" id="slide-17" role="group" aria-roledescription="slide" aria-label="17 of 31">
+      <p class="eyebrow">The Loki values</p>
+      <h2>One binary, one replica, filesystem storage</h2>
+      <div class="code-wrap"><pre data-copy><code># labs/loki-values.yaml — workshop profile
+deploymentMode: SingleBinary
+singleBinary:
+  replicas: 1
+
+loki:
+  commonConfig:
+    replication_factor: 1      # one copy, no HA—lab only
+  storage:
+    type: filesystem
+  limits_config:
+    retention_period: 24h      # compactor deletes older chunks
+
+  # keep the lab readable: no caching layers, no members
+test:
+  enabled: false
+lokiCanary:
+  enabled: false</code></pre></div>
+      <p class="lede rule">Read <span class="term">replication_factor: 1</span> as “one copy of every chunk”. Losing the pod loses the logs—fine for a lab, not for prod.</p>
+      <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/setup/install/helm/">grafana/loki chart</a></aside>
+    </section>
+
+    <section class="slide" id="slide-18" role="group" aria-roledescription="slide" aria-label="18 of 31">
+      <p class="eyebrow">The Vector values</p>
+      <h2>Role Agent, one source, one sink</h2>
+      <div class="code-wrap"><pre data-copy><code># labs/vector-values.yaml — workshop profile
+role: Agent          # DaemonSet: one pod per node
+
+customConfig:
+  data_dir: /vector-data-dir
+
+  sources:
+    k8s_logs:
+      type: kubernetes_logs
+      exclude_paths_glob: ["/var/log/pods/**vector**"]
+
+  transforms:
+    default_labels:
+      type: remap
+      source: |
+        .namespace = .kubernetes.namespace
+        .pod       = .kubernetes.pod_name
+        .app       = .kubernetes.labels.app
+
+  sinks:
+    loki:
+      type: loki
+      endpoint: http://loki.monitoring.svc:3100
+      encoding:
+        codec: json
+      labels:
+        namespace: "{{ namespace }}"
+        pod: "{{ pod }}"
+        app: "{{ app }}"</code></pre></div>
+      <p class="lede rule">The chart wires RBAC and hostPath mounts for you—compare the rendered DaemonSet with slide 10 after install.</p>
+      <aside class="sources">Source: <a href="https://vector.dev/docs/setup/installation/package-managers/helm/">vector Helm chart</a></aside>
+    </section>
+
+    <section class="slide center" id="slide-19" role="group" aria-roledescription="slide" aria-label="19 of 31">
+      <p class="eyebrow">Part 2 of 2</p>
+      <h1>Hands on</h1>
+      <p class="lede muted">Install, ship, query, parse—then break it on purpose</p>
+    </section>
+
+    <section class="slide" id="slide-20" role="group" aria-roledescription="slide" aria-label="20 of 31">
+      <p class="eyebrow">Run it</p>
+      <h2>Install the stack once</h2>
+      <div class="code-wrap"><pre data-copy><code>helm repo add grafana https://grafana.github.io/helm-charts
+helm repo add vector https://helm.vector.dev
+helm repo update
+
+helm upgrade --install loki grafana/loki \
+  --version 6.30.1 \
+  --namespace monitoring \
+  --create-namespace \
+  -f phase-3/labs/loki-values.yaml
+
+helm upgrade --install vector vector/vector \
+  --version 0.45.0 \
+  --namespace monitoring \
+  -f phase-3/labs/vector-values.yaml
+
+kubectl get pods -n monitoring -o wide</code></pre></div>
+      <ul class="checklist"><li>loki-0 is Ready</li><li>one vector pod per node</li><li>no CrashLoopBackOff</li></ul>
+      <aside class="sources">Values: <a href="../labs/loki-values.yaml">loki-values.yaml</a> · <a href="../labs/vector-values.yaml">vector-values.yaml</a></aside>
+    </section>
+
+    <section class="slide" id="slide-21" role="group" aria-roledescription="slide" aria-label="21 of 31">
+      <p class="eyebrow">Live task 1 · Deploy and map</p>
+      <h2>Explain every running component</h2>
+      <div class="task-grid rule">
+        <div>
+          <h3>Do</h3>
+          <ul><li>Install Loki and Vector from the labs values.</li><li>List pods and the DaemonSet per node.</li><li>Assign each component one job: tail, transform, push, route, store, query.</li></ul>
+        </div>
+        <div>
+          <h3>Evidence / acceptance</h3>
+          <ul><li>All workloads are Ready.</li><li>Your map covers source → transform → sink → distributor → ingester → querier.</li><li>You can say where a log line goes next at every hop.</li></ul>
+          <h3 class="rule">If stuck</h3>
+          <ul><li><span class="term">kubectl describe pod</span> before guessing.</li><li>Check vector logs for “started kubernetes_logs source”.</li></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide wide" id="slide-22" role="group" aria-roledescription="slide" aria-label="22 of 31">
+      <p class="eyebrow">The complete logs flow</p>
+      <h2>From a container’s stdout to a Grafana panel</h2>
+      <div class="pipeline" aria-label="Complete logs pipeline">
+        <div class="node">your app<br><span class="muted">writes stdout/stderr</span></div><span class="arrow">→</span>
+        <div class="node">runtime<br><span class="muted">/var/log/pods/.../0.log</span></div><span class="arrow">→</span>
+        <div class="node"><strong>Vector</strong><br>tail · VRL · push</div><span class="arrow">→</span>
+        <div class="node"><strong>Loki</strong><br>distributor · ingester</div><span class="arrow">→</span>
+        <div class="node">chunks<br><span class="muted">filesystem store</span></div><span class="arrow">→</span>
+        <div class="node"><strong>Grafana</strong><br>LogQL query</div>
+      </div>
+      <div class="flow-copy rule">
+        <p><span>01</span>The app only writes to stdout—the runtime does the rest.</p>
+        <p><span>02</span>Vector tails files on its own node; it never leaves the node to read logs.</p>
+        <p><span>03</span>Loki groups lines by label set and flushes chunks to disk.</p>
+        <p><span>04</span>Every query walks selector → index → chunks—never a full scan.</p>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-23" role="group" aria-roledescription="slide" aria-label="23 of 31">
+      <p class="eyebrow">Prove the path</p>
+      <h2>See the files the collector sees</h2>
+      <div class="code-wrap"><pre data-copy><code># 1. What kubectl actually reads
+kubectl logs -n hamamooz deploy/web --tail=5
+
+# 2. The same lines on the node's disk
+kubectl debug node/minikube -it --image=busybox \
+  -- ls -l /host/var/log/containers | head
+
+# 3. What Vector thinks about its sources
+kubectl -n monitoring logs daemonset/vector | grep -m1 kubernetes_logs
+
+# 4. Vector's own counters—lines in, events out
+kubectl -n monitoring exec daemonset/vector -- \
+  curl -s localhost:8686/metrics | grep vector_component_received</code></pre></div>
+      <p class="lede rule">Step 1 and step 2 show the same bytes. Everything after is collection and shipping—there is no magic database the app wrote to.</p>
+    </section>
+
+    <section class="slide" id="slide-24" role="group" aria-roledescription="slide" aria-label="24 of 31">
+      <p class="eyebrow">Live task 2 · Trace one line</p>
+      <h2>Follow one log line end to end</h2>
+      <div class="task-grid rule">
+        <div>
+          <h3>Do</h3>
+          <ul><li>Generate a distinctive log line from your app.</li><li>Find it in <span class="term">/var/log/containers</span> on the node.</li><li>Find the same line in Grafana Explore, and name every component that carried it.</li></ul>
+        </div>
+        <div>
+          <h3>Evidence / acceptance</h3>
+          <ul><li>Two sightings: on disk and in Loki.</li><li>A spoken map: runtime → Vector (source, transform, sink) → distributor → ingester → querier.</li><li>Under 2 minutes from write to visible in Explore.</li></ul>
+          <h3 class="rule">If stuck</h3>
+          <ul><li>Check the sink: <span class="term">vector_component_sent_events_total</span> increasing?</li><li>Loki down → Vector buffers to <span class="term">data_dir</span> and retries.</li></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-25" role="group" aria-roledescription="slide" aria-label="25 of 31">
+      <p class="eyebrow">Grafana Explore</p>
+      <h2>Query logs the way you queried metrics</h2>
+      <ul class="big-list rule">
+        <li>Datasource <span class="term">Loki</span> → URL <span class="term">http://loki.monitoring.svc:3100</span>—the chart wires it up for you.</li>
+        <li>Explore → pick a stream with labels, then add line filters.</li>
+        <li><span class="term">Live</span> mode tails the stream in real time—watch your own request appear.</li>
+        <li><span class="term">logcli</span> is the same query language from your terminal.</li>
+      </ul>
+      <div class="code-wrap"><pre data-copy><code>logcli query '{namespace="hamamooz", app="web"} |= "error"' --since=1h</code></pre></div>
+      <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/query/logcli/">logcli</a></aside>
+    </section>
+
+    <section class="slide" id="slide-26" role="group" aria-roledescription="slide" aria-label="26 of 31">
+      <p class="eyebrow">Live task 3 · Parse and label</p>
+      <h2>Turn JSON lines into fields you can query</h2>
+      <div class="task-grid rule">
+        <div>
+          <h3>Do</h3>
+          <ul><li>Make your app log one JSON line per request.</li><li>Add a <span class="term">remap</span> transform: <span class="term">. = parse_json!(.message)</span>.</li><li>Promote <span class="term">level</span> to a Loki label and redeploy.</li></ul>
+        </div>
+        <div>
+          <h3>Evidence / acceptance</h3>
+          <ul><li>Streams in Explore now carry <span class="term">level</span>.</li><li><span class="term">{app="web", level="error"}</span> returns only errors.</li><li>You can explain why <span class="term">user_id</span> must stay out of labels.</li></ul>
+          <h3 class="rule">If stuck</h3>
+          <ul><li>Test VRL offline: <span class="term">vector vrl</span>.</li><li>Check Vector logs for compile errors after edit.</li></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-27" role="group" aria-roledescription="slide" aria-label="27 of 31">
+      <p class="eyebrow">LogQL at work</p>
+      <h2>Four questions, four queries</h2>
+      <div class="code-wrap"><pre data-copy><code># 1. What is my app saying right now?
+{namespace="hamamooz", app="web"}
+
+# 2. Show only failures—parsed, not guessed
+{app="web"} | json | level = "error"
+
+# 3. Which pods log the most errors?
+topk(3, sum by (pod) (count_over_time({app="web"} |= "error" [15m])))
+
+# 4. Error rate as a line I can alert on
+sum(rate({app="web"} |= "error" [5m])) / sum(rate({app="web"} [5m]))</code></pre></div>
+      <p class="lede rule"><span class="term">count_over_time</span> and <span class="term">rate</span> turn streams into series—LogQL pipelines become PromQL panels.</p>
+      <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/query/metric-queries/">Metric queries</a></aside>
+    </section>
+
+    <section class="slide" id="slide-28" role="group" aria-roledescription="slide" aria-label="28 of 31">
+      <p class="eyebrow">Cost control</p>
+      <h2>You pay for lines shipped, not lines written</h2>
+      <div class="code-wrap"><pre data-copy><code># Vector: drop health-check noise before it ever reaches Loki
+transforms:
+  drop_noise:
+    type: filter
+    inputs: [k8s_logs]
+    condition: |
+      !contains(string!(.message), "/healthz") &amp;&amp;
+      !contains(string!(.message), "GET /metrics")</code></pre></div>
+      <ul class="big-list rule">
+        <li>Filter at the <strong>agent</strong>: the cheapest place, before the network.</li>
+        <li>Set <strong>retention</strong> honestly: <span class="term">retention_period: 24h</span> in the lab, days—not forever—in prod.</li>
+        <li>Watch the drop rate—it should match the noise you removed, not more.</li>
+      </ul>
+      <p class="lede rule">Rule of thumb: drop what you have never queried. You can always lower a filter later; you cannot recover lines Loki never received.</p>
+    </section>
+
+    <section class="slide" id="slide-29" role="group" aria-roledescription="slide" aria-label="29 of 31">
+      <p class="eyebrow">Homework 1 · Dashboards and alerts</p>
+      <h2>Watch the logs without reading them</h2>
+      <div class="task-grid rule">
+        <div>
+          <h3>Do</h3>
+          <ul><li>Build a dashboard with four panels: log volume, error rate, top pods by errors, recent 5xx lines.</li><li>Add a Grafana alert on the error-rate panel—notify when errors exceed 5 per minute for 2 minutes.</li><li>Trigger it deliberately with a bad endpoint.</li></ul>
+        </div>
+        <div>
+          <h3>Evidence / acceptance</h3>
+          <ul><li>Screenshot of the dashboard with real traffic.</li><li>The alert fires and resolves in Grafana Alerting.</li><li>You can read the LogQL of every panel out loud.</li></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" id="slide-30" role="group" aria-roledescription="slide" aria-label="30 of 31">
+      <p class="eyebrow">Homework 2 · Cardinality and cost</p>
+      <h2>Break it, then fix it</h2>
+      <div class="task-grid rule">
+        <div>
+          <h3>Do</h3>
+          <ul><li>Add <span class="term">user_id</span> as a Loki label and generate traffic—watch stream count explode in Loki metrics.</li><li>Move it back into the JSON body, label only <span class="term">level</span>.</li><li>Write down the before/after stream count and chunk store size.</li></ul>
+        </div>
+        <div>
+          <h3>Evidence / acceptance</h3>
+          <ul><li>Two numbers: streams with and without the label bomb.</li><li>A one-paragraph rule for your team: what may become a label.</li><li>A LogQL query that finds a user’s events <em>without</em> the label.</li></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide wide text-stage" id="slide-31" role="group" aria-roledescription="slide" aria-label="31 of 31">
+      <p class="eyebrow">You built the logs half</p>
+      <h2>Tail, transform, push, label, store, query, alert</h2>
+      <div class="pipeline" aria-label="Workshop wrap-up pipeline">
+        <div class="node">tail</div><span class="arrow">→</span>
+        <div class="node">transform</div><span class="arrow">→</span>
+        <div class="node">push</div><span class="arrow">→</span>
+        <div class="node">label</div><span class="arrow">→</span>
+        <div class="node">store</div><span class="arrow">→</span>
+        <div class="node">query</div><span class="arrow">→</span>
+        <div class="node">act</div>
+      </div>
+      <div class="sentence-stack compact rule">
+        <p><strong>Metrics</strong> said something was wrong; <strong>logs</strong> now tell you what exactly happened.</p>
+        <p><strong>Vector</strong> owns collection—sources, transforms, sinks; <strong>Loki</strong> owns storage—labels, streams, chunks.</p>
+        <p><strong>Next</strong>: traces—the third signal—end to end.</p>
+      </div>
+      <p class="lede">The next useful log query starts with an incident—not with a dashboard.</p>
+    </section>
+
+  </main>
+
+  <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
+  <p class="hint" aria-hidden="true">← → navigate · F fullscreen</p>
+  <nav class="chrome" aria-label="Slide controls">
+    <button class="nav-button" id="previous" type="button" aria-label="Previous slide">←</button>
+    <output class="counter" id="counter" aria-live="polite">01 / 31</output>
+    <button class="nav-button" id="next" type="button" aria-label="Next slide">→</button>
+    <button class="nav-button" id="fullscreen" type="button" aria-label="Toggle fullscreen">⛶</button>
+  </nav>
+
+  <script>
+    const slides = [...document.querySelectorAll('.slide')];
+    const previous = document.querySelector('#previous');
+    const next = document.querySelector('#next');
+    const counter = document.querySelector('#counter');
+    const progress = document.querySelector('#progress-bar');
+    let current = Math.min(Math.max(Number(location.hash.slice(1)) || 1, 1), slides.length) - 1;
+    let touchStart = 0;
+
+    function show(index, replace = false) {
+      current = Math.min(Math.max(index, 0), slides.length - 1);
+      slides.forEach((slide, i) => {
+        const active = i === current;
+        slide.classList.toggle('active', active);
+        slide.setAttribute('aria-hidden', String(!active));
+      });
+      const hash = `#${current + 1}`;
+      history[replace ? 'replaceState' : 'pushState'](null, '', hash);
+      counter.value = `${String(current + 1).padStart(2, '0')} / ${slides.length}`;
+      progress.style.width = `${((current + 1) / slides.length) * 100}%`;
+      previous.disabled = current === 0;
+      next.disabled = current === slides.length - 1;
+    }
+
+    previous.addEventListener('click', () => show(current - 1));
+    next.addEventListener('click', () => show(current + 1));
+    document.querySelector('#fullscreen').addEventListener('click', () => {
+      document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    });
+
+    document.addEventListener('keydown', event => {
+      if (event.target.matches('button, a')) return;
+      const actions = {
+        ArrowRight: () => show(current + 1),
+        ArrowDown: () => show(current + 1),
+        PageDown: () => show(current + 1),
+        ' ': () => show(current + 1),
+        ArrowLeft: () => show(current - 1),
+        ArrowUp: () => show(current - 1),
+        PageUp: () => show(current - 1),
+        Home: () => show(0),
+        End: () => show(slides.length - 1),
+        f: () => document.querySelector('#fullscreen').click(),
+        F: () => document.querySelector('#fullscreen').click(),
+      };
+      if (actions[event.key]) { event.preventDefault(); actions[event.key](); }
+    });
+
+    addEventListener('hashchange', () => {
+      const requested = Number(location.hash.slice(1));
+      if (requested) show(requested - 1, true);
+    });
+    addEventListener('touchstart', event => { touchStart = event.changedTouches[0].clientX; }, {passive: true});
+    addEventListener('touchend', event => {
+      const distance = event.changedTouches[0].clientX - touchStart;
+      if (Math.abs(distance) > 60) show(current + (distance < 0 ? 1 : -1));
+    }, {passive: true});
+
+    function highlightCode(text) {
+      const escaped = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+      const tokens = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[^\n]*|--[\w-]+|\b(?:apiVersion|kind|metadata|namespace|spec|selector|matchLabels|deploymentMode|singleBinary|replicas|commonConfig|replication_factor|storage|type|filesystem|limits_config|retention_period|test|enabled|lokiCanary|role|Agent|customConfig|data_dir|sources|transforms|sinks|kubernetes_logs|k8s_logs|exclude_paths_glob|remap|filter|drop_noise|parse_json|encoding|codec|labels|endpoint|loki|vector|logcli|helm|kubectl|curl|grep|rate|sum|count_over_time|json|level|status|line_format|for|severity)\b|\b\d+(?:\.\d+)?(?:ms|s|m|h)?\b|\/[\w./-]+)/g;
+      return escaped.replace(tokens, token => {
+        const type = token.startsWith('#') ? 'comment'
+          : /^['"]/.test(token) ? 'string'
+          : token.startsWith('--') ? 'option'
+          : token.startsWith('/') ? 'path'
+          : /^\d/.test(token) ? 'number'
+          : 'keyword';
+        return `<span class="tok-${type}">${token}</span>`;
+      });
+    }
+
+    document.querySelectorAll('pre[data-copy]').forEach(pre => {
+      const wrap = pre.parentElement;
+      const code = pre.querySelector('code');
+      const text = code.textContent;
+      code.innerHTML = highlightCode(text);
+
+      const bar = document.createElement('div');
+      bar.className = 'terminal-bar';
+      bar.innerHTML = '<span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span><span class="terminal-context" aria-hidden="true"><span class="segment user">hamamooz</span><span class="segment dir">~/observability</span><span class="segment kube">☸ kind-lab</span><span class="segment git">git:phase-3 ❯</span></span>';
+
+      const button = document.createElement('button');
+      button.className = 'copy';
+      button.type = 'button';
+      button.textContent = 'Copy';
+      button.addEventListener('click', async () => {
+        try {
+          if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable');
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const textarea = Object.assign(document.createElement('textarea'), {value: text});
+          document.body.append(textarea);
+          textarea.select();
+          document.execCommand('copy');
+          textarea.remove();
+        }
+        button.textContent = 'Copied';
+        setTimeout(() => { button.textContent = 'Copy'; }, 1200);
+      });
+      bar.append(button);
+      wrap.prepend(bar);
+    });
+
+    show(current, true);
+  </script>
+</body>
+</html>

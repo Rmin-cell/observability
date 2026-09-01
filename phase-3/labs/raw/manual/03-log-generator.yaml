@@ -1,0 +1,31 @@
+# A noisy little workload for the tasks: one JSON log line every 2s.
+# user_id is deliberately in the BODY, not a label — homework 2 uses it
+# to show what a label bomb would have cost.
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: log-generator
+  namespace: hamamooz
+  labels:
+    app: log-generator
+spec:
+  restartPolicy: Never
+  containers:
+    - name: generator
+      image: busybox:1.36
+      command: ["/bin/sh", "-c"]
+      args:
+        - |
+          i=0
+          while true; do
+            i=$((i+1))
+            level="info"; status=200
+            case $((i % 7)) in
+              0) level="error"; status=500 ;;
+              1) level="warn";  status=400 ;;
+            esac
+            printf '{"app":"generator","level":"%s","status":%d,"user_id":"u%d","msg":"request %d handled"}\n' \
+              "$level" "$status" "$((i % 100))" "$i"
+            sleep 2
+          done
