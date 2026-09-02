@@ -1,11 +1,28 @@
-# Loki single binary, the manual way — what the helm chart renders for you.
-# Read it top to bottom after `helm get values loki -n monitoring` to map
-# each values key to the object it became.
+# Loki, the manual way — a single-binary Loki as one StatefulSet.
+# This is what the Helm chart (deploymentMode=SingleBinary) renders for you;
+# read it top to bottom after `helm get values loki -n monitoring-system`
+# to map each values key to the object it became.
 #
-# 01 ConfigMap   — loki.yaml: the whole component map in one file
-# 02 StatefulSet — one pod: distributor + ingester + querier in one process
-# 03 Service     — http://loki.monitoring.svc:3100, what Vector pushes to
+# ── The three objects ─────────────────────────────────────────────────────
+#   01 ConfigMap   → loki.yaml: the whole component map in one file
+#   02 StatefulSet → ONE pod: distributor + ingester + querier + compactor
+#                    folded into a single process (the "single binary" target)
+#   03 Service     → http://loki.monitoring-system.svc:3100 — what Vector
+#                    pushes to and what Grafana queries
+#
+# ── How log data flows through this Loki ──────────────────────────────────
+#   push   Vector POSTs NDJSON to /loki/api/v1/push → the distributor accepts it
+#   store  the ingester builds chunks and writes them + the index under
+#          /loki (emptyDir → the entire database dies with the pod; lab-only)
+#   query  Grafana sends LogQL to /loki/api/v1/query_range → the querier
+#          reads index + chunks from disk
+#
+# In production these are separate Deployments/StatefulSets behind a shared
+# ring (memberlist/etcd) with an object store (S3/MinIO) for chunks. The
+# single binary folds all of that into one process so a lab fits in one pod.
 ---
+# The entire Loki configuration. Everything the chart would split across
+# values.yaml + a rendered ConfigMap is here as one document.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -14,43 +31,62 @@ metadata:
     app: loki
 data:
   loki.yaml: |
-    auth_enabled: false          # lab: no tenant headers; prod: X-Scope-OrgID
+    auth_enabled: false          # lab: single tenant, no X-Scope-OrgID header
+                                 # needed on push or query. Prod: true + tenant
+                                 # headers — data is then isolated per tenant.
     server:
-      http_listen_port: 3100
+      http_listen_port: 3100     # push, query AND /ready all ride this one port
 
     common:
-      path_prefix: /loki
-      replication_factor: 1      # must match the single replica
+      path_prefix: /loki         # root for every path below (chunks, compactor, …)
+      replication_factor: 1      # each chunk written to exactly 1 ingester —
+                                 # must equal the replica count. Prod: 3, so
+                                 # one pod loss loses nothing.
       ring:
         kvstore:
-          store: inmemory        # one node, no shared ring store needed
+          store: inmemory        # the "who owns what" ring lives in this
+                                 # process only — works because there is
+                                 # exactly one node and it never scales (a
+                                 # second replica could not find the first).
+                                 # Prod: memberlist or etcd.
       storage:
         filesystem:
-          chunks_directory: /loki/chunks
-          rules_directory: /loki/rules
+          chunks_directory: /loki/chunks   # chunk files on local disk;
+          rules_directory: /loki/rules     # prod: object_store (S3/MinIO)
 
     schema_config:
       configs:
-        - from: "2020-10-24"     # chunks from this date onward use tsdb
-          store: tsdb            # the current index store
+        - from: "2020-10-24"     # chunks newer than this date use this schema
+          store: tsdb            # the current index store (successor of boltdb)
           object_store: filesystem
-          schema: v13
+          schema: v13            # current index schema version
           index:
             prefix: index_
-            period: 24h
+            period: 24h          # one index table per day — old tables can be
+                                 # dropped wholesale on retention
 
     storage_config:
       filesystem:
-        directory: /loki/chunks
+        directory: /loki/chunks  # where the on-disk index lives — same
+                                 # filesystem the schema above writes to
 
     limits_config:
-      retention_period: 24h      # compactor deletes anything older
+      retention_period: 24h      # max age of any log line; querying older
+                                 # than this returns nothing because the data
+                                 # is DELETED, not hidden. Enforced only by
+                                 # the compactor block below.
 
     compactor:
       working_directory: /loki/compactor
-      retention_enabled: true    # without this, retention_period does nothing
+      retention_enabled: true    # the classic trap: without this flag,
+                                 # retention_period does nothing at all —
+                                 # old data is kept forever
       delete_request_store: filesystem
 ---
+# Why a StatefulSet and not a Deployment: stable identity (loki-0) and
+# per-pod storage. The prod version swaps the emptyDir for a PVC created
+# from volumeClaimTemplates here, and the PVC must stay attached to the
+# same pod identity across restarts — that's what StatefulSet buys.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -58,8 +94,12 @@ metadata:
   labels:
     app: loki
 spec:
-  replicas: 1
-  serviceName: loki
+  replicas: 1                   # must match replication_factor: 1 above
+  serviceName: loki             # StatefulSet bookkeeping: gives loki-0 a DNS
+                                # name via this service. With an inmemory ring
+                                # and one replica nothing actually uses it —
+                                # the chart uses a headless service here; a
+                                # plain ClusterIP works fine in this setup.
   selector:
     matchLabels:
       app: loki
@@ -71,7 +111,7 @@ spec:
       containers:
         - name: loki
           image: hub.hamdocker.ir/grafana/loki:3.4.2
-          args: ["-config.file=/etc/loki/loki.yaml"]
+          args: ["-config.file=/etc/loki/loki.yaml"]   # the ConfigMap below
           ports:
             - containerPort: 3100
               name: http
@@ -81,6 +121,10 @@ spec:
             - name: storage            # emptyDir: ephemeral like the lab
               mountPath: /loki         # ponytail: swap to a PVC before keeping data
           readinessProbe:
+            # /ready flips only after Loki has replayed its WAL and opened
+            # its indexes. Until then the pod is OUT of the Service
+            # endpoints, so Vector's pushes fail and sit in its disk buffer
+            # instead of being lost — this probe is what makes restarts safe.
             httpGet:
               path: /ready
               port: 3100
@@ -94,8 +138,15 @@ spec:
           configMap:
             name: loki-config
         - name: storage
-          emptyDir: {}
+          emptyDir: {}         # full data loss on every pod restart, and
+                               # Vector will NOT re-send what it already
+                               # shipped (its checkpoints say "done") — the
+                               # gap stays gone until retention would have
+                               # dropped it anyway. This is the lab's trade.
 ---
+# ClusterIP Service — the stable DNS name both clients use:
+#   Vector sink:  http://loki:3100            (same namespace, short name)
+#   Grafana:      http://loki.monitoring-system.svc:3100
 apiVersion: v1
 kind: Service
 metadata:
@@ -107,5 +158,5 @@ spec:
     app: loki
   ports:
     - name: http
-      port: 3100
-      targetPort: 3100
+      port: 3100        # the port the cluster sees
+      targetPort: 3100  # containerPort "http" above

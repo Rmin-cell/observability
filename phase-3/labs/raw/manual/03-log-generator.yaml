@@ -1,19 +1,55 @@
-# A noisy little workload for the tasks: one JSON log line every 2s.
+# The workload — a noisy little pod so Vector has something to ship:
+# one JSON log line every 2s, written to stdout. The kubelet captures it to
+# /var/log/pods/monitoring-system_log-generator_*/generator/0.log, Vector
+# tails it from there, and it lands in Loki as
+#   {namespace="monitoring-system", pod="log-generator", app="log-generator"}
+#
+# Verify the full pipeline by comparing:
+#   kubectl logs -f log-generator                     (what the app wrote)
+#   {app="log-generator"} | json                      (what Loki kept)
+#
+# Why a bare Pod and not a Deployment: one noisy writer is all the lab
+# needs, and the fixed name keeps every command copy-pasteable
+# (kubectl logs log-generator, {pod="log-generator"}).
+#
 # user_id is deliberately in the BODY, not a label — homework 2 uses it
-# to show what a label bomb would have cost.
+# to show what a label bomb would have cost. Every distinct label value
+# becomes its own Loki stream (its own index entry), so a label per
+# user_id would explode the index; query body fields with a LogQL
+# filter instead:
+#   {app="log-generator"} | json | user_id="u17"
 ---
 apiVersion: v1
 kind: Pod
 metadata:
-  name: log-generator
+  name: log-generator          # fixed name → stable {pod=...} label in Loki
   labels:
-    app: log-generator
+    app: log-generator         # becomes the Loki `app` label via
+                               # .kubernetes.pod_labels.app in 02-vector.yaml.
+                               # NOTE: this is a different "app" than the
+                               # one inside the JSON body ("generator") —
+                               # the label wins for {app=...}; the body's
+                               # app only exists after | json parsing
 spec:
+  # The shell loop never exits on its own, so this only matters if the
+  # container is killed (OOM, eviction): Never → pod goes Failed and stays
+  # down until re-applied. Always is the usual choice for a log writer.
   restartPolicy: Never
   containers:
-    - name: generator
+    - name: generator          # container name = the directory segment in the
+                               # log file path and .kubernetes.container_name
+                               # in Vector's enrichment
       image: hub.hamdocker.ir/busybox:1.36
       command: ["/bin/sh", "-c"]
+      # The script body is a block scalar — comments here would be part of
+      # the SHELL script, changing the pod spec (bare pods are immutable,
+      # so that would force delete/recreate). Notes live outside instead:
+      #
+      #   · the `case $((i % 7))` is a deterministic error mix (every 7th
+      #     line an error, every 7th+1 a warning) so LogQL exercises can
+      #     assert on exact counts
+      #   · `sleep 2` = ~0.5 lines/s; the whole lab runs on this trickle,
+      #     turn it down for demos
       args:
         - |
           i=0

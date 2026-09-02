@@ -1,30 +1,85 @@
 # Vector, the manual way — one single-file Deployment, not a DaemonSet:
 #
 #   ServiceAccount + ClusterRole + Binding → pod metadata (list/watch only)
+#   ConfigMap    → vector.yaml: the whole pipeline (source → transforms → sink)
 #   Deployment   → ONE collector pod (replicas: 1)
-#   hostPath     → the node's /var/log/pods, mounted read-only
+#   hostPath x2  → the node's /var/log/pods AND /var/lib/docker/containers, read-only
 #   emptyDir     → checkpoints + disk buffer, wiped with the pod (lab)
+#
+# ── Pipeline (mirrors the sources/transforms/sinks blocks in vector.yaml) ──
+#
+#   /var/log/pods/**/* ──► kubernetes_logs      auto-discovers files, unwraps
+#   (0.log symlinks ───┘   (source)             docker's json-file format and
+#    into runtime logs)                         enriches via the kube API
+#
+#                      ──► default_labels      copies pod_namespace / pod_name /
+#                      (remap)                 pod_labels.app to the event root
+#
+#                      ──► keep_body_intact    drops the fat .kubernetes object
+#                      (remap)
+#
+#                      ──► loki                labels + POST /loki/api/v1/push
+#                      (sink)                  to http://loki:3100
+#
+# ── The two field-level traps this file documents the hard way ────────────
+#
+#   1. THE SYMLINK TRAP (why logs "weren't shipping"):
+#      /var/log/pods/<pod>/<container>/0.log is a SYMLINK into the container
+#      runtime's own log dir. Vector mounted only /var/log/pods, so every
+#      log file was a broken symlink — Vector ran "healthy" with zero
+#      events, empty checkpoints, no error in the logs. The dockerlogs
+#      volume below is the fix. Symptom signature: checkpoints.json stays
+#      `{"checkpoints":[]}` while the pod is Running.
+#
+#   2. THE FIELD-NAME TRAP (why labels arrived as null):
+#      Vector's enrichment fields are .kubernetes.pod_namespace and
+#      .kubernetes.pod_labels — NOT k8s-style .kubernetes.namespace /
+#      .kubernetes.labels. Wrong names don't error; the labels just arrive
+#      in Loki as empty (<null>) streams while .pod works, which looks
+#      like half of enrichment "randomly" failing.
+#
+# ── Operating notes ───────────────────────────────────────────────────────
+#
+#   · Editing the ConfigMap does NOT restart the pod (it's a mounted file,
+#     not env) — `kubectl apply` + `kubectl rollout restart deploy/vector`
+#     or the new config is never loaded.
+#   · Vector's internal API (graphql + playground) is on :8686 — there is
+#     no Prometheus /metrics endpoint, and the image ships no curl/wget:
+#       kubectl port-forward -n monitoring-system deploy/vector 8686:8686
+#       curl -s localhost:8686/graphql -X POST -H 'Content-Type: application/json' \
+#         -d '{"query":"{ sources { nodes { metrics { receivedEventsTotal { receivedEventsTotal } } } } }"}'
+#   · Health = source counters climbing + non-empty checkpoints + new
+#     streams in GET /loki/api/v1/labels.
 #
 # ponytail: this works because the lab cluster has one node. A single
 # collector can only read the log directory it is mounted from — when the
 # cluster grows to many nodes, switch to role: Agent (DaemonSet, one pod
 # per node) or ship to an Aggregator.
 ---
+# Identity the collector uses against the API server. No token projection
+# needed — the default in-cluster SA token is injected automatically.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: vector
 ---
+# Cluster-scoped on purpose: pods and namespaces exist in every namespace
+# and enrichment must resolve log files cluster-wide. The mechanism: the
+# log file PATH contains <namespace>_<pod>_<pod-uid>, and Vector maps that
+# to the pod object it watches from the API — hence list+watch on pods.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: vector-metadata
 rules:
-  # metadata only — the collector never reads secrets or execs into pods
+  # metadata only — the collector never reads secrets or execs into pods.
+  # watch is the load-bearing verb: enrichment follows pod events (create/
+  # delete, label changes) in real time.
   - apiGroups: [""]
     resources: ["pods", "namespaces"]
     verbs: ["get", "list", "watch"]
 ---
+# Binds the ClusterRole (cluster-scoped) to the SA above (namespaced).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
@@ -38,30 +93,57 @@ subjects:
     name: vector
     namespace: monitoring-system
 ---
+# The whole Vector pipeline. Structure: data_dir + api are globals; sources
+# ingest, transforms reshape (run in order via `inputs`), sinks deliver.
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: vector-config
 data:
   vector.yaml: |
-    data_dir: /vector-data-dir
+    data_dir: /vector-data-dir   # file checkpoints (read offsets) + disk
+                                 # buffers — the emptyDir below, so all
+                                 # state dies with the pod. On restart
+                                 # Vector re-reads every file from the
+                                 # start → duplicate lines in Loki (labs
+                                 # don't dedup). Prod: persistent volume.
 
     api:
+      # internal API on 8686: graphql, playground, `vector top`. The
+      # containerPort 8686 in the Deployment below is only real if this
+      # block exists — without it Vector starts fine but the port refuses
+      # connections ("API is disabled" in the startup log).
       enabled: true
       address: 0.0.0.0:8686
 
     sources:
       k8s_logs:
+        # auto-discovers /var/log/pods/**/* on THIS node (node identity via
+        # VECTOR_SELF_NODE_NAME env below), unwraps docker's json-file
+        # envelope {"log":...,"stream":...,"time":...} into .message/.stream/
+        # .timestamp, then enriches every event with .kubernetes.* metadata
+        # from the API server using the SA + RBAC above.
         type: kubernetes_logs
 
     transforms:
+      # stage 1: lift the three Loki label values to the event root so the
+      # sink can template them. Field names are Vector's enrichment schema
+      # (pod_namespace / pod_labels), NOT the k8s-shaped namespace/labels —
+      # the wrong names silently produce null labels (trap #2 in the header).
       default_labels:
         type: remap
         inputs: [k8s_logs]
         source: |
-          .namespace = .kubernetes.namespace
+          # Vector's enrichment fields are pod_namespace / pod_labels, not
+          # k8s-style namespace / labels
+          .namespace = .kubernetes.pod_namespace
           .pod       = .kubernetes.pod_name
-          .app       = .kubernetes.labels.app
+          .app       = .kubernetes.pod_labels.app
+
+      # stage 2: delete .kubernetes AFTER stage 1 consumed it. Two transforms
+      # because the label fields must survive this one deleting the source.
+      # Why delete at all: .kubernetes carries every pod label + annotation
+      # — heavy bytes on busy pods and pure noise in the stored log body.
       keep_body_intact:
         type: remap
         inputs: [default_labels]
@@ -72,14 +154,20 @@ data:
       loki:
         type: loki
         inputs: [keep_body_intact]
-        endpoint: http://loki:3100
+        endpoint: http://loki:3100     # svc/loki in this namespace (01-loki.yaml)
         encoding:
-          codec: json
-        labels:
-          namespace: "{{ namespace }}"
-          pod: "{{ pod }}"
-          app: "{{ app }}"
-        out_of_order_action: accept
+          codec: json                  # the log body ships as one JSON line;
+                                       # Vector does NOT parse the app's JSON —
+                                       # the raw line lands in .message and is
+                                       # parsed at query time (LogQL `| json`)
+        labels:                        # Loki stream labels — fields that don't
+          namespace: "{{ namespace }}" # exist show up as empty (<null>) labels
+          pod: "{{ pod }}"             # in Loki; that's exactly how trap #2
+          app: "{{ app }}"             # looked from the query side
+        out_of_order_action: accept    # explicit for teaching: late events
+                                       # (clock-skewed containers) are accepted;
+                                       # drop / rewrite_timestamp are the other
+                                       # two behaviors
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -97,18 +185,26 @@ spec:
       labels:
         app: vector
     spec:
-      serviceAccountName: vector
+      serviceAccountName: vector   # ties the pod to the RBAC above
       containers:
         - name: vector
+          # debian variant: has a shell for kubectl exec debugging; the
+          # distroless variant doesn't (no curl, no wget, no sh)
           image: hub.hamdocker.ir/timberio/vector:0.45.0-debian
-          args: ["--config", "/etc/vector/vector.yaml"]
+          args: ["--config", "/etc/vector/vector.yaml"]   # the ConfigMap file
           env:
+            # downward API: which node am I on? kubernetes_logs uses this to
+            # only tail files that belong to THIS node's pods — without it
+            # Vector falls back to guessing its own hostname
             - name: VECTOR_SELF_NODE_NAME
               valueFrom:
                 fieldRef:
                   fieldPath: spec.nodeName
           ports:
-            - containerPort: 8686      # internal metrics endpoint (slide 23)
+            # internal metrics endpoint (slide 23) — real only because of the
+            # api: block in vector.yaml; remove that block and this port
+            # refuses connections while the pod stays "Ready"
+            - containerPort: 8686
               name: metrics
           volumeMounts:
             - name: config
@@ -118,13 +214,17 @@ spec:
             - name: varlogpods
               mountPath: /var/log/pods
               readOnly: true
-            # /var/log/pods/*/0.log are symlinks into the container runtime's
-            # log dir — without this mount every log file is a broken symlink
+            # THE SYMLINK TRAP (trap #1 in the header): /var/log/pods/*/0.log
+            # are symlinks into the container runtime's log dir — without
+            # this mount every log file is a broken symlink and Vector
+            # ships nothing while looking perfectly healthy.
             # (ponytail: docker driver path; containerd clusters use /var/lib/containerd)
             - name: dockerlogs
               mountPath: /var/lib/docker/containers
               readOnly: true
           resources:
+            # requests only, no limits — a runaway collector can pressure the
+            # node in a lab. Prod: add limits + a livenessProbe on :8686/health
             requests:
               cpu: 50m
               memory: 128Mi
@@ -133,11 +233,13 @@ spec:
           configMap:
             name: vector-config
         - name: data
-          emptyDir: {}
+          emptyDir: {}     # checkpoints + buffer, wiped with the pod (see data_dir)
         - name: varlogpods
           hostPath:
             path: /var/log/pods
-            type: Directory
+            type: Directory        # pod fails to schedule if the path is
+                                   # missing — fail fast beats silently
+                                   # collecting nothing
         - name: dockerlogs
           hostPath:
             path: /var/lib/docker/containers
