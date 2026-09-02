@@ -9,13 +9,13 @@
 <body>
   <main class="deck" aria-label="Observability Phase 3 slideshow">
 
-    <section class="slide center cover active" id="slide-1" role="group" aria-roledescription="slide" aria-label="1 of 31">
+    <section class="slide center cover active" id="slide-1" role="group" aria-roledescription="slide" aria-label="1 of 33">
       <p class="eyebrow">Hamamooz · Observability phase 3</p>
       <h1>Read every log, without drowning in them</h1>
       <p class="lede muted">container stdout → Vector → Loki → LogQL in Grafana</p>
     </section>
 
-    <section class="slide wide" id="slide-2" role="group" aria-roledescription="slide" aria-label="2 of 31">
+    <section class="slide wide" id="slide-2" role="group" aria-roledescription="slide" aria-label="2 of 33">
       <p class="eyebrow">The roadmap</p>
       <h2>Three phases, one path from metrics to logs</h2>
       <div class="columns three rule">
@@ -49,7 +49,7 @@
       <p class="lede rule">Phase 1 said: metrics tell you something is wrong. Today you build the half that tells you what exactly happened.</p>
     </section>
 
-    <section class="slide wide text-stage" id="slide-3" role="group" aria-roledescription="slide" aria-label="3 of 31">
+    <section class="slide wide text-stage" id="slide-3" role="group" aria-roledescription="slide" aria-label="3 of 33">
       <p class="eyebrow">Today’s outcome</p>
       <h2>You will build the whole logs path</h2>
       <div class="sentence-stack">
@@ -60,13 +60,13 @@
       </div>
     </section>
 
-    <section class="slide center" id="slide-4" role="group" aria-roledescription="slide" aria-label="4 of 31">
+    <section class="slide center" id="slide-4" role="group" aria-roledescription="slide" aria-label="4 of 33">
       <p class="eyebrow">Part 1 of 2</p>
       <h1>Theory</h1>
       <p class="lede muted">Concepts first—eight slides, then your own cluster</p>
     </section>
 
-    <section class="slide" id="slide-5" role="group" aria-roledescription="slide" aria-label="5 of 31">
+    <section class="slide" id="slide-5" role="group" aria-roledescription="slide" aria-label="5 of 33">
       <p class="eyebrow">Where logs live</p>
       <h2>The runtime writes them; the kubelet serves them</h2>
       <div class="metric-line"><code>/var/log/pods/&lt;ns&gt;_&lt;pod&gt;_&lt;uid&gt;/&lt;container&gt;/0.log</code><span>The real files—CRI format, written by the container runtime</span></div>
@@ -76,7 +76,7 @@
       <aside class="sources">Source: <a href="https://kubernetes.io/docs/concepts/cluster-administration/logging/">Kubernetes logging architecture</a></aside>
     </section>
 
-    <section class="slide" id="slide-6" role="group" aria-roledescription="slide" aria-label="6 of 31">
+    <section class="slide" id="slide-6" role="group" aria-roledescription="slide" aria-label="6 of 33">
       <p class="eyebrow">Three ways out</p>
       <h2>Only one of them scales without per-app work</h2>
       <div class="columns three rule">
@@ -108,7 +108,7 @@
       <p class="lede">We tail files. Unlike Prometheus, nothing here is pulled—Vector follows the files the runtime wrote, and nothing in the app changes.</p>
     </section>
 
-    <section class="slide" id="slide-7" role="group" aria-roledescription="slide" aria-label="7 of 31">
+    <section class="slide" id="slide-7" role="group" aria-roledescription="slide" aria-label="7 of 33">
       <p class="eyebrow">Why Vector</p>
       <h2>A collector that never becomes the bottleneck</h2>
       <ul class="big-list rule">
@@ -121,7 +121,7 @@
       <aside class="sources">Sources: <a href="https://vector.dev/docs/about/what-is-vector/">Vector overview</a> · <a href="https://vector.dev/docs/reference/configuration/sources/kubernetes_logs/">kubernetes_logs source</a></aside>
     </section>
 
-    <section class="slide wide" id="slide-8" role="group" aria-roledescription="slide" aria-label="8 of 31">
+    <section class="slide wide" id="slide-8" role="group" aria-roledescription="slide" aria-label="8 of 33">
       <p class="eyebrow">Vector mental model</p>
       <h2>Sources, transforms, sinks—one directed pipeline</h2>
       <div class="pipeline" aria-label="Vector pipeline">
@@ -137,7 +137,7 @@
       <aside class="sources">Source: <a href="https://vector.dev/docs/about/concepts/">Vector concepts</a></aside>
     </section>
 
-    <section class="slide wide" id="slide-9" role="group" aria-roledescription="slide" aria-label="9 of 31">
+    <section class="slide wide" id="slide-9" role="group" aria-roledescription="slide" aria-label="9 of 33">
       <p class="eyebrow">Vector in the cluster</p>
       <h2>One collector, reading what the runtime wrote</h2>
       <div class="pipeline" aria-label="Vector architecture">
@@ -155,7 +155,7 @@
       <aside class="sources">Source: <a href="https://vector.dev/docs/reference/configuration/sources/kubernetes_logs/">kubernetes_logs reference</a></aside>
     </section>
 
-    <section class="slide" id="slide-10" role="group" aria-roledescription="slide" aria-label="10 of 31">
+    <section class="slide" id="slide-10" role="group" aria-roledescription="slide" aria-label="10 of 33">
       <p class="eyebrow">What the agent needs</p>
       <h2>Three permissions, nothing more</h2>
       <div class="metric-line"><code>hostPath /var/log/pods</code><span>Read access to every container log on the node</span></div>
@@ -164,7 +164,7 @@
       <p class="lede rule">The agent never needs to read secrets, exec into pods, or talk to containers. If a collector asks for more, ask why.</p>
     </section>
 
-    <section class="slide" id="slide-11" role="group" aria-roledescription="slide" aria-label="11 of 31">
+    <section class="slide" id="slide-11" role="group" aria-roledescription="slide" aria-label="11 of 33">
       <p class="eyebrow">Loki mental model</p>
       <h2>Prometheus for logs—label the stream, filter the rest</h2>
       <ul class="big-list rule">
@@ -176,7 +176,7 @@
       <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/fundamentals/">Loki fundamentals</a></aside>
     </section>
 
-    <section class="slide wide" id="slide-12" role="group" aria-roledescription="slide" aria-label="12 of 31">
+    <section class="slide wide" id="slide-12" role="group" aria-roledescription="slide" aria-label="12 of 33">
       <p class="eyebrow">Loki core</p>
       <h2>What is what, and why it is there</h2>
       <div class="arch" aria-label="Loki core architecture">
@@ -206,7 +206,64 @@
       <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/get-started/components/">Loki components</a></aside>
     </section>
 
-    <section class="slide" id="slide-13" role="group" aria-roledescription="slide" aria-label="13 of 31">
+    <section class="slide wide" id="slide-13" role="group" aria-roledescription="slide" aria-label="13 of 33">
+      <p class="eyebrow">Deep dive · write path 1 of 2</p>
+      <h2>Distributor and ingester: door and buffer</h2>
+      <div class="columns">
+        <div>
+          <h3>Distributor · stateless front door</h3>
+          <ul class="big-list">
+            <li><span class="term">Validates</span> label syntax, line size, and per-tenant rate limits—bad requests die here</li>
+            <li><span class="term">Routes</span> by the hash of the label set over the ring: same stream → same ingesters, always</li>
+            <li>Acks only when quorum ingesters confirm the write</li>
+            <li>No data on disk—scale with client count, kill any one freely</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Ingester · stateful buffer</h3>
+          <ul class="big-list">
+            <li><span class="term">WAL first</span>—a line counts as accepted only after it hits local disk</li>
+            <li>One in-memory chunk per stream; flushes at ~1.5 MB, 30 min idle, or 2 h age</li>
+            <li>Serves the recent tail: unflushed lines are read here, not from the store</li>
+            <li>Crash → replay the WAL → chunks rebuilt</li>
+          </ul>
+        </div>
+      </div>
+      <p class="lede rule">Why two parts at all: thousands of tiny writes become few big compressed ones. The ingester buys efficiency; the WAL bounds the risk.</p>
+    </section>
+
+    <section class="slide wide" id="slide-14" role="group" aria-roledescription="slide" aria-label="14 of 33">
+      <p class="eyebrow">Deep dive · write path 2 of 2</p>
+      <h2>Object store: chunks plus a tiny index</h2>
+      <div class="compare">
+        <div class="side">
+          <h3>Chunks</h3>
+          <ul class="big-list">
+            <li>Immutable, compressed lines of one stream over a time window</li>
+            <li>Written once—caching, replication, and retention become trivial</li>
+          </ul>
+        </div>
+        <div class="vs">+</div>
+        <div class="side">
+          <h3>Index</h3>
+          <ul class="big-list">
+            <li>Maps (label set, time range) → chunk location</li>
+            <li>Per stream, never per line—this is why Loki is cheap</li>
+          </ul>
+        </div>
+      </div>
+      <div class="flow-copy rule">
+        <p><span>01</span>Vector POSTs a batch to the distributor.</p>
+        <p><span>02</span>Label-set hash picks the ingester; WAL + memory chunk; ack.</p>
+        <p><span>03</span>Chunk fills or ages → compressed → object store; index entry recorded.</p>
+        <p><span>04</span>Hours later: selector → index → only matching chunks read. Recent lines come from the ingester.</p>
+      </div>
+      <p class="lede rule">Failure map: distributor down → Vector buffers, retries. Ingester crash → WAL replay. Store down → flushes stall. RF=1 here: Vector’s disk buffer is the real safety net.</p>
+    </section>
+
+
+
+    <section class="slide" id="slide-15" role="group" aria-roledescription="slide" aria-label="15 of 33">
       <p class="eyebrow">The golden rule</p>
       <h2>Low-cardinality labels or Loki dies a slow death</h2>
       <div class="compare">
@@ -232,7 +289,7 @@
       <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/get-started/labels/">Labels and streams</a></aside>
     </section>
 
-    <section class="slide wide" id="slide-14" role="group" aria-roledescription="slide" aria-label="14 of 31">
+    <section class="slide wide" id="slide-16" role="group" aria-roledescription="slide" aria-label="16 of 33">
       <p class="eyebrow">LogQL anatomy</p>
       <h2>A selector, then a pipeline over its lines</h2>
       <div class="code-wrap"><pre data-copy><code>{namespace="hamamooz", pod=~"web-.*"}
@@ -249,7 +306,7 @@
       <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/query/">LogQL reference</a></aside>
     </section>
 
-    <section class="slide" id="slide-15" role="group" aria-roledescription="slide" aria-label="15 of 31">
+    <section class="slide" id="slide-17" role="group" aria-roledescription="slide" aria-label="17 of 33">
       <p class="eyebrow">Four queries</p>
       <h2>Four LogQL queries you will actually type</h2>
       <div class="code-wrap"><pre data-copy><code># Everything from one namespace—latest first
@@ -267,7 +324,7 @@ sum(rate({namespace="hamamooz", app="web"} |= "error" [5m]))</code></pre></div>
       <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/query/examples/">LogQL examples</a></aside>
     </section>
 
-    <section class="slide" id="slide-16" role="group" aria-roledescription="slide" aria-label="16 of 31">
+    <section class="slide" id="slide-18" role="group" aria-roledescription="slide" aria-label="18 of 33">
       <p class="eyebrow">Deployment modes</p>
       <h2>Start monolithic; split when one side hurts</h2>
       <div class="compare">
@@ -293,7 +350,7 @@ sum(rate({namespace="hamamooz", app="web"} |= "error" [5m]))</code></pre></div>
       <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/setup/install/helm/">Loki Helm deployment modes</a></aside>
     </section>
 
-    <section class="slide" id="slide-17" role="group" aria-roledescription="slide" aria-label="17 of 31">
+    <section class="slide" id="slide-19" role="group" aria-roledescription="slide" aria-label="19 of 33">
       <p class="eyebrow">The Loki values</p>
       <h2>One binary, one replica, filesystem storage</h2>
       <div class="code-wrap"><pre data-copy><code># labs/loki-values.yaml — workshop profile
@@ -318,7 +375,7 @@ lokiCanary:
       <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/setup/install/helm/">grafana/loki chart</a></aside>
     </section>
 
-    <section class="slide" id="slide-18" role="group" aria-roledescription="slide" aria-label="18 of 31">
+    <section class="slide" id="slide-20" role="group" aria-roledescription="slide" aria-label="20 of 33">
       <p class="eyebrow">The Vector values</p>
       <h2>One pod, one source, one sink</h2>
       <div class="code-wrap"><pre data-copy><code># labs/vector-values.yaml — workshop profile
@@ -366,13 +423,13 @@ extraVolumeMounts:
       <aside class="sources">Source: <a href="https://vector.dev/docs/setup/installation/package-managers/helm/">vector Helm chart</a></aside>
     </section>
 
-    <section class="slide center" id="slide-19" role="group" aria-roledescription="slide" aria-label="19 of 31">
+    <section class="slide center" id="slide-21" role="group" aria-roledescription="slide" aria-label="21 of 33">
       <p class="eyebrow">Part 2 of 2</p>
       <h1>Hands on</h1>
       <p class="lede muted">Install, ship, query, parse—then break it on purpose</p>
     </section>
 
-    <section class="slide" id="slide-20" role="group" aria-roledescription="slide" aria-label="20 of 31">
+    <section class="slide" id="slide-22" role="group" aria-roledescription="slide" aria-label="22 of 33">
       <p class="eyebrow">Run it</p>
       <h2>Install the stack once</h2>
       <div class="code-wrap"><pre data-copy><code>helm repo add grafana https://grafana.github.io/helm-charts
@@ -395,7 +452,7 @@ kubectl get pods -n monitoring -o wide</code></pre></div>
       <aside class="sources">Values: <a href="../labs/loki-values.yaml">loki-values.yaml</a> · <a href="../labs/vector-values.yaml">vector-values.yaml</a></aside>
     </section>
 
-    <section class="slide" id="slide-21" role="group" aria-roledescription="slide" aria-label="21 of 31">
+    <section class="slide" id="slide-23" role="group" aria-roledescription="slide" aria-label="23 of 33">
       <p class="eyebrow">Live task 1 · Deploy and map</p>
       <h2>Explain every running component</h2>
       <div class="task-grid rule">
@@ -412,7 +469,7 @@ kubectl get pods -n monitoring -o wide</code></pre></div>
       </div>
     </section>
 
-    <section class="slide wide" id="slide-22" role="group" aria-roledescription="slide" aria-label="22 of 31">
+    <section class="slide wide" id="slide-24" role="group" aria-roledescription="slide" aria-label="24 of 33">
       <p class="eyebrow">The push contract</p>
       <h2>How Vector sends to Loki</h2>
       <div class="pipeline" aria-label="Vector to Loki push path">
@@ -437,10 +494,10 @@ POST /loki/api/v1/push    Content-Type: application/json
     ]
   }]
 }</code></pre></div>
-      <p class="lede rule">The same call you will make by hand on slide 23—Vector just writes it for you, batched, on every flush.</p>
+      <p class="lede rule">The same call you will make by hand on slide 25—Vector just writes it for you, batched, on every flush.</p>
     </section>
 
-    <section class="slide" id="slide-23" role="group" aria-roledescription="slide" aria-label="23 of 31">
+    <section class="slide" id="slide-25" role="group" aria-roledescription="slide" aria-label="25 of 33">
       <p class="eyebrow">Smoke test Loki</p>
       <h2>Five steps, before anything ships to it</h2>
       <div class="code-wrap"><pre data-copy><code>LOKI=http://loki.monitoring.svc:3100
@@ -471,7 +528,7 @@ curl -s "$LOKI/loki/api/v1/query_range" \
       <ul class="checklist"><li>HTTP 200 on /ready</li><li>“loki is alive” comes back from query_range</li><li>the datasource test passes in Grafana</li></ul>
     </section>
 
-    <section class="slide" id="slide-24" role="group" aria-roledescription="slide" aria-label="24 of 31">
+    <section class="slide" id="slide-26" role="group" aria-roledescription="slide" aria-label="26 of 33">
       <p class="eyebrow">Live task 2 · Trace one line</p>
       <h2>Follow one log line end to end</h2>
       <div class="task-grid rule">
@@ -488,7 +545,7 @@ curl -s "$LOKI/loki/api/v1/query_range" \
       </div>
     </section>
 
-    <section class="slide" id="slide-25" role="group" aria-roledescription="slide" aria-label="25 of 31">
+    <section class="slide" id="slide-27" role="group" aria-roledescription="slide" aria-label="27 of 33">
       <p class="eyebrow">Grafana Explore</p>
       <h2>Query logs the way you queried metrics</h2>
       <ul class="big-list rule">
@@ -501,7 +558,7 @@ curl -s "$LOKI/loki/api/v1/query_range" \
       <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/query/logcli/">logcli</a></aside>
     </section>
 
-    <section class="slide" id="slide-26" role="group" aria-roledescription="slide" aria-label="26 of 31">
+    <section class="slide" id="slide-28" role="group" aria-roledescription="slide" aria-label="28 of 33">
       <p class="eyebrow">Live task 3 · Parse and label</p>
       <h2>Turn JSON lines into fields you can query</h2>
       <div class="task-grid rule">
@@ -518,7 +575,7 @@ curl -s "$LOKI/loki/api/v1/query_range" \
       </div>
     </section>
 
-    <section class="slide" id="slide-27" role="group" aria-roledescription="slide" aria-label="27 of 31">
+    <section class="slide" id="slide-29" role="group" aria-roledescription="slide" aria-label="29 of 33">
       <p class="eyebrow">LogQL at work</p>
       <h2>Four questions, four queries</h2>
       <div class="code-wrap"><pre data-copy><code># 1. What is my app saying right now?
@@ -536,7 +593,7 @@ sum(rate({app="web"} |= "error" [5m])) / sum(rate({app="web"} [5m]))</code></pre
       <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/query/metric-queries/">Metric queries</a></aside>
     </section>
 
-    <section class="slide" id="slide-28" role="group" aria-roledescription="slide" aria-label="28 of 31">
+    <section class="slide" id="slide-30" role="group" aria-roledescription="slide" aria-label="30 of 33">
       <p class="eyebrow">Cost control</p>
       <h2>You pay for lines shipped, not lines written</h2>
       <div class="code-wrap"><pre data-copy><code># Vector: drop health-check noise before it ever reaches Loki
@@ -555,7 +612,7 @@ transforms:
       <p class="lede rule">Rule of thumb: drop what you have never queried. You can always lower a filter later; you cannot recover lines Loki never received.</p>
     </section>
 
-    <section class="slide" id="slide-29" role="group" aria-roledescription="slide" aria-label="29 of 31">
+    <section class="slide" id="slide-31" role="group" aria-roledescription="slide" aria-label="31 of 33">
       <p class="eyebrow">Homework 1 · Dashboards and alerts</p>
       <h2>Watch the logs without reading them</h2>
       <div class="task-grid rule">
@@ -570,7 +627,7 @@ transforms:
       </div>
     </section>
 
-    <section class="slide" id="slide-30" role="group" aria-roledescription="slide" aria-label="30 of 31">
+    <section class="slide" id="slide-32" role="group" aria-roledescription="slide" aria-label="32 of 33">
       <p class="eyebrow">Homework 2 · Cardinality and cost</p>
       <h2>Break it, then fix it</h2>
       <div class="task-grid rule">
@@ -585,7 +642,7 @@ transforms:
       </div>
     </section>
 
-    <section class="slide wide text-stage" id="slide-31" role="group" aria-roledescription="slide" aria-label="31 of 31">
+    <section class="slide wide text-stage" id="slide-33" role="group" aria-roledescription="slide" aria-label="33 of 33">
       <p class="eyebrow">You built the logs half</p>
       <h2>Tail, transform, push, label, store, query, alert</h2>
       <div class="pipeline" aria-label="Workshop wrap-up pipeline">
@@ -611,7 +668,7 @@ transforms:
   <p class="hint" aria-hidden="true">← → navigate · F fullscreen</p>
   <nav class="chrome" aria-label="Slide controls">
     <button class="nav-button" id="previous" type="button" aria-label="Previous slide">←</button>
-    <output class="counter" id="counter" aria-live="polite">01 / 31</output>
+    <output class="counter" id="counter" aria-live="polite">01 / 33</output>
     <button class="nav-button" id="next" type="button" aria-label="Next slide">→</button>
     <button class="nav-button" id="fullscreen" type="button" aria-label="Toggle fullscreen">⛶</button>
   </nav>

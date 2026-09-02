@@ -1,0 +1,81 @@
+role: Stateless-Aggregator
+
+replicas: 1
+
+service:
+  enabled: false
+
+env:
+  - name: VECTOR_SELF_NODE_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
+
+extraVolumes:
+  - name: var-log
+    hostPath:
+      path: /var/log
+
+extraVolumeMounts:
+  - name: var-log
+    mountPath: /var/log
+    readOnly: true
+
+customConfig:
+  sources:
+    k8s_logs:
+      type: kubernetes_logs
+
+  transforms:
+    default_labels:
+      type: remap
+      inputs: [k8s_logs]
+      source: |
+        .namespace = .kubernetes.pod_namespace
+        .pod       = .kubernetes.pod_name
+        .app       = .kubernetes.pod_labels.app
+
+    keep_body_intact:
+      type: remap
+      inputs: [default_labels]
+      source: |
+        del(.kubernetes)
+
+  sinks:
+    loki:
+      type: loki
+      inputs: [keep_body_intact]
+      endpoint: http://loki:3100
+      encoding:
+        codec: json
+      labels:
+        namespace: '{{ "{{ namespace }}" }}'
+        pod: '{{ "{{ pod }}" }}'
+        app: '{{ "{{ app }}" }}'
+      out_of_order_action: accept
+
+rbac:
+  create: true
+
+extraObjects:
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRole
+    metadata:
+      name: vector
+    rules:
+      - apiGroups: [""]
+        resources: ["pods", "namespaces", "nodes"]
+        verbs: ["get", "list", "watch"]
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: vector
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: vector
+    subjects:
+      - kind: ServiceAccount
+        name: vector
+        namespace: monitoring-system
+
