@@ -99,13 +99,13 @@
         <div>
           <h3 class="success">Node agent</h3>
           <ul class="big-list">
-            <li>One DaemonSet per node</li>
+            <li>One collector per node</li>
             <li>Tails <span class="term">/var/log/pods</span> for every pod</li>
             <li>Apps stay dumb—they just write stdout</li>
           </ul>
         </div>
       </div>
-      <p class="lede">We run a node agent. Unlike Prometheus, you do not pull logs—you tail files. Nothing in the app changes.</p>
+      <p class="lede">We tail files. Unlike Prometheus, nothing here is pulled—Vector follows the files the runtime wrote, and nothing in the app changes.</p>
     </section>
 
     <section class="slide" id="slide-7" role="group" aria-roledescription="slide" aria-label="7 of 31">
@@ -130,27 +130,28 @@
         <div class="node"><strong>Sinks</strong><br>ship events out</div>
       </div>
       <div class="columns rule">
-        <div><h3>Sources</h3><ul class="big-list"><li><span class="term">kubernetes_logs</span> tails every pod’s log files</li><li>Others: files, syslog, Kafka, HTTP</li></ul></div>
-        <div><h3>Transforms</h3><ul class="big-list"><li><span class="term">remap</span> runs VRL—parse JSON, drop noise, add fields</li><li><span class="term">filter</span>, <span class="term">route</span>, <span class="term">sample</span> branch the flow</li></ul></div>
-        <div><h3>Sinks</h3><ul class="big-list"><li><span class="term">loki</span> batches and pushes with labels</li><li>Others: console, Elastic, S3, any HTTP</li></ul></div>
+        <div><h3>Sources · what</h3><ul class="big-list"><li><span class="term">kubernetes_logs</span> tails every pod’s log files</li><li>Why: one glob covers every app—no per-app setup</li></ul></div>
+        <div><h3>Transforms · what</h3><ul class="big-list"><li><span class="term">remap</span> runs VRL—parse JSON, drop noise, add fields</li><li>Why: labels and noise are fixed here, before they cost money downstream</li></ul></div>
+        <div><h3>Sinks · what</h3><ul class="big-list"><li><span class="term">loki</span> batches and pushes with labels</li><li>Why: the pipeline outlives the destination—swap the sink, keep the pipeline</li></ul></div>
       </div>
       <aside class="sources">Source: <a href="https://vector.dev/docs/about/concepts/">Vector concepts</a></aside>
     </section>
 
     <section class="slide wide" id="slide-9" role="group" aria-roledescription="slide" aria-label="9 of 31">
       <p class="eyebrow">Vector in the cluster</p>
-      <h2>One agent per node, reading what the runtime wrote</h2>
+      <h2>One collector, reading what the runtime wrote</h2>
       <div class="pipeline" aria-label="Vector architecture">
         <div class="node">container<br><span class="muted">0.log on disk</span></div><span class="arrow">→</span>
-        <div class="node"><strong>Vector DaemonSet</strong><br>kubernetes_logs source<br><span class="muted">tail · checkpoint</span></div><span class="arrow">→</span>
+        <div class="node"><strong>Vector pod</strong><br>kubernetes_logs source<br><span class="muted">tail · checkpoint</span></div><span class="arrow">→</span>
         <div class="node">remap (VRL)<br><span class="muted">parse · drop · label</span></div><span class="arrow">→</span>
         <div class="node">loki sink<br><span class="muted">batch · push</span></div>
       </div>
       <div class="columns rule">
-        <div><h3>It tails, not pulls</h3><ul class="big-list"><li>Globs <span class="term">/var/log/pods/**</span> on its own node</li><li>Saves byte offsets in its data dir</li></ul></div>
-        <div><h3>It watches the API—briefly</h3><ul class="big-list"><li>Pod → namespace, labels, owner</li><li>Metadata cached locally, not per line</li></ul></div>
-        <div><h3>It skips itself</h3><ul class="big-list"><li>Excludes its own log paths by default</li><li>No feedback loops</li></ul></div>
+        <div><h3>Source · what</h3><ul class="big-list"><li>Tails <span class="term">/var/log/pods/**</span>—the node’s log dir, mounted in</li><li>Why: one glob finds every pod, no per-app setup</li></ul></div>
+        <div><h3>Transform · what</h3><ul class="big-list"><li>remap copies <span class="term">.kubernetes.*</span> into plain fields</li><li>Why: labels are decided here, at push—not at query time</li></ul></div>
+        <div><h3>Sink · what</h3><ul class="big-list"><li>Batches lines, pushes to <span class="term">loki:3100</span></li><li>Why: one protocol, one place to debug shipping</li></ul></div>
       </div>
+      <p class="lede">One pod reads one node’s directory—the lab has one node. A bigger cluster needs one collector per node: <span class="term">role: Agent</span> turns this into a DaemonSet.</p>
       <aside class="sources">Source: <a href="https://vector.dev/docs/reference/configuration/sources/kubernetes_logs/">kubernetes_logs reference</a></aside>
     </section>
 
@@ -193,8 +194,10 @@
         <div class="node">store + ingester<br><span class="muted">recent chunks live here</span></div>
       </div>
       <div class="columns rule">
-        <div><h3>Write side</h3><ul class="big-list"><li><span class="term">Distributor</span> validates labels and routes by stream hash</li><li><span class="term">Ingester</span> holds recent chunks in memory, WAL on disk, flushes when full or old</li></ul></div>
-        <div><h3>Read side</h3><ul class="big-list"><li><span class="term">Querier</span> asks the index which streams match, then reads only those chunks</li><li><span class="term">Compactor</span> enforces retention—deletes expired chunks</li></ul></div>
+        <div><h3>Write side · what</h3><ul class="big-list"><li><span class="term">Distributor</span>—validates labels, routes by stream hash</li><li><span class="term">Ingester</span>—builds chunks in memory, WAL on disk, flushes when full or old</li></ul></div>
+        <div><h3>Write side · why</h3><ul class="big-list"><li>Distributor: one entry point, rejects bad labels before they enter</li><li>Ingester: WAL means an accepted line survives a restart; flush moves it to cheap storage</li></ul></div>
+        <div><h3>Read side · what</h3><ul class="big-list"><li><span class="term">Querier</span>—index says which streams match, reads only those chunks</li><li><span class="term">Compactor</span>—deletes expired chunks</li></ul></div>
+        <div><h3>Read side · why</h3><ul class="big-list"><li>Querier: never scans lines the selector did not pick</li><li>Compactor: retention must run somewhere—without it, storage only grows</li></ul></div>
       </div>
       <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/get-started/labels/">Loki components</a></aside>
     </section>
@@ -313,9 +316,9 @@ lokiCanary:
 
     <section class="slide" id="slide-18" role="group" aria-roledescription="slide" aria-label="18 of 31">
       <p class="eyebrow">The Vector values</p>
-      <h2>Role Agent, one source, one sink</h2>
+      <h2>One pod, one source, one sink</h2>
       <div class="code-wrap"><pre data-copy><code># labs/vector-values.yaml — workshop profile
-role: Agent          # DaemonSet: one pod per node
+role: Standalone     # one Deployment, not a DaemonSet
 
 customConfig:
   data_dir: /vector-data-dir
@@ -328,6 +331,7 @@ customConfig:
   transforms:
     default_labels:
       type: remap
+      inputs: [k8s_logs]
       source: |
         .namespace = .kubernetes.namespace
         .pod       = .kubernetes.pod_name
@@ -336,14 +340,25 @@ customConfig:
   sinks:
     loki:
       type: loki
+      inputs: [default_labels]
       endpoint: http://loki.monitoring.svc:3100
       encoding:
         codec: json
       labels:
         namespace: "{{ namespace }}"
         pod: "{{ pod }}"
-        app: "{{ app }}"</code></pre></div>
-      <p class="lede rule">The chart wires RBAC and hostPath mounts for you—compare the rendered DaemonSet with slide 10 after install.</p>
+        app: "{{ app }}"
+
+# Agent mounts /var/log for you; Standalone does not:
+extraVolumes:
+  - name: varlogpods
+    hostPath:
+      path: /var/log/pods
+extraVolumeMounts:
+  - name: varlogpods
+    mountPath: /var/log/pods
+    readOnly: true</code></pre></div>
+      <p class="lede rule">The chart wires RBAC; the hostPath brings the node’s log files in—compare the rendered Deployment with slide 10 after install.</p>
       <aside class="sources">Source: <a href="https://vector.dev/docs/setup/installation/package-managers/helm/">vector Helm chart</a></aside>
     </section>
 
@@ -372,7 +387,7 @@ helm upgrade --install vector vector/vector \
   -f phase-3/labs/vector-values.yaml
 
 kubectl get pods -n monitoring -o wide</code></pre></div>
-      <ul class="checklist"><li>loki-0 is Ready</li><li>one vector pod per node</li><li>no CrashLoopBackOff</li></ul>
+      <ul class="checklist"><li>loki-0 is Ready</li><li>the vector Deployment is Ready</li><li>no CrashLoopBackOff</li></ul>
       <aside class="sources">Values: <a href="../labs/loki-values.yaml">loki-values.yaml</a> · <a href="../labs/vector-values.yaml">vector-values.yaml</a></aside>
     </section>
 
@@ -382,7 +397,7 @@ kubectl get pods -n monitoring -o wide</code></pre></div>
       <div class="task-grid rule">
         <div>
           <h3>Do</h3>
-          <ul><li>Install Loki and Vector from the labs values.</li><li>List pods and the DaemonSet per node.</li><li>Assign each component one job: tail, transform, push, route, store, query.</li></ul>
+          <ul><li>Install Loki and Vector from the labs values.</li><li>List the vector Deployment, loki-0, and their Services.</li><li>Assign each component one job: tail, transform, push, route, store, query.</li></ul>
         </div>
         <div>
           <h3>Evidence / acceptance</h3>
@@ -413,22 +428,34 @@ kubectl get pods -n monitoring -o wide</code></pre></div>
     </section>
 
     <section class="slide" id="slide-23" role="group" aria-roledescription="slide" aria-label="23 of 31">
-      <p class="eyebrow">Prove the path</p>
-      <h2>See the files the collector sees</h2>
-      <div class="code-wrap"><pre data-copy><code># 1. What kubectl actually reads
-kubectl logs -n hamamooz deploy/web --tail=5
+      <p class="eyebrow">Smoke test Loki</p>
+      <h2>Five steps, before anything ships to it</h2>
+      <div class="code-wrap"><pre data-copy><code>LOKI=http://loki.monitoring.svc:3100
 
-# 2. The same lines on the node's disk
-kubectl debug node/minikube -it --image=busybox \
-  -- ls -l /host/var/log/containers | head
+# 01 — is the process up?
+curl -s $LOKI/ready
 
-# 3. What Vector thinks about its sources
-kubectl -n monitoring logs daemonset/vector | grep -m1 kubernetes_logs
+# 02 — the index API answers, even when empty
+curl -s $LOKI/loki/api/v1/labels
 
-# 4. Vector's own counters—lines in, events out
-kubectl -n monitoring exec daemonset/vector -- \
-  curl -s localhost:8686/metrics | grep vector_component_received</code></pre></div>
-      <p class="lede rule">Step 1 and step 2 show the same bytes. Everything after is collection and shipping—there is no magic database the app wrote to.</p>
+# 03 — push one line by hand: one stream, one nanosecond timestamp
+curl -s -XPOST -H 'Content-Type: application/json' \
+  $LOKI/loki/api/v1/push \
+  -d '{"streams":[{"stream":{"app":"smoke"},"values":[[\
+    "'"$(date +%s)"'000000000","loki is alive"]]}]}'
+
+# 04 — read it back: selector in, lines out
+curl -s "$LOKI/loki/api/v1/query_range" \
+  --data-urlencode 'query={app="smoke"}' --data-urlencode 'limit=1'
+
+# 05 — Grafana: Explore → datasource Loki → {app="smoke"}</code></pre></div>
+      <div class="flow-copy rule">
+        <p><span>01</span><strong>Ready</strong>—the process accepts traffic.</p>
+        <p><span>02</span><strong>Labels</strong>—the index API answers even when empty.</p>
+        <p><span>03</span><strong>Push</strong>—the exact API Vector will call. Timestamps are epoch nanoseconds.</p>
+        <p><span>04</span><strong>Query</strong>—the whole read path in one call.</p>
+      </div>
+      <ul class="checklist"><li>HTTP 200 on /ready</li><li>“loki is alive” comes back from query_range</li><li>the datasource test passes in Grafana</li></ul>
     </section>
 
     <section class="slide" id="slide-24" role="group" aria-roledescription="slide" aria-label="24 of 31">
@@ -636,7 +663,7 @@ transforms:
 
     function highlightCode(text) {
       const escaped = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-      const tokens = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[^\n]*|--[\w-]+|\b(?:apiVersion|kind|metadata|namespace|spec|selector|matchLabels|deploymentMode|singleBinary|replicas|commonConfig|replication_factor|storage|type|filesystem|limits_config|retention_period|test|enabled|lokiCanary|role|Agent|customConfig|data_dir|sources|transforms|sinks|kubernetes_logs|k8s_logs|exclude_paths_glob|remap|filter|drop_noise|parse_json|encoding|codec|labels|endpoint|loki|vector|logcli|helm|kubectl|curl|grep|rate|sum|count_over_time|json|level|status|line_format|for|severity)\b|\b\d+(?:\.\d+)?(?:ms|s|m|h)?\b|\/[\w./-]+)/g;
+      const tokens = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[^\n]*|--[\w-]+|\b(?:apiVersion|kind|metadata|namespace|spec|selector|matchLabels|deploymentMode|singleBinary|replicas|commonConfig|replication_factor|storage|type|filesystem|limits_config|retention_period|test|enabled|lokiCanary|role|Agent|Standalone|customConfig|data_dir|sources|transforms|sinks|kubernetes_logs|k8s_logs|exclude_paths_glob|remap|filter|drop_noise|parse_json|encoding|codec|labels|endpoint|loki|vector|logcli|helm|kubectl|curl|grep|rate|sum|count_over_time|json|level|status|line_format|for|severity|extraVolumes|extraVolumeMounts|hostPath|readOnly|query_range|limit|ready)\b|\b\d+(?:\.\d+)?(?:ms|s|m|h)?\b|\/[\w./-]+)/g;
       return escaped.replace(tokens, token => {
         const type = token.startsWith('#') ? 'comment'
           : /^['"]/.test(token) ? 'string'

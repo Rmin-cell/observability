@@ -30,7 +30,7 @@ then classify each component: tail, transform, push, route, store, query.
 
 Students must provide:
 
-- Output showing the workloads are Ready (one vector pod per node, `loki-0` Ready).
+- Output showing the workloads are Ready (the vector Deployment, `loki-0`).
 - A map covering source → transform → sink → distributor → ingester → querier.
 - A short explanation of where a log line goes next at every step.
 

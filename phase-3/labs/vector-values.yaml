@@ -1,8 +1,14 @@
 # Vector — workshop profile
-# role: Agent renders a DaemonSet: one collector pod per node.
-# The chart wires RBAC (list/watch pods) and the /var/log/pods
-# hostPath mount for you — verify with the commands on slide 23.
-role: Agent
+# role: Standalone renders a single Deployment (one collector pod), not a
+# DaemonSet. The node's log directory is brought in with a hostPath mount,
+# so the kubernetes_logs source reads the same /var/log/pods files an
+# Agent would.
+# ponytail: single-node lab — switch to role: Agent when the cluster has
+# more than one node, so every node gets its own collector.
+role: Standalone
+
+rbac:
+  create: true            # ClusterRole: get/list/watch pods — metadata only
 
 customConfig:
   data_dir: /vector-data-dir   # checkpoints + disk buffer when Loki is down
@@ -44,3 +50,15 @@ customConfig:
         pod: "{{ pod }}"
         app: "{{ app }}"
       out_of_order_action: accept
+
+# the Agent role mounts /var/log for you; Standalone does not —
+# mount the node's log directory explicitly
+extraVolumes:
+  - name: varlogpods
+    hostPath:
+      path: /var/log/pods
+      type: Directory
+extraVolumeMounts:
+  - name: varlogpods
+    mountPath: /var/log/pods
+    readOnly: true

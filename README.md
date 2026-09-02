@@ -30,11 +30,11 @@ Use the arrow keys or Space to move, Home/End to jump, and `F` for fullscreen.
 
 1. Install Loki with [`phase-3/labs/loki-values.yaml`](phase-3/labs/loki-values.yaml).
 2. Install Vector with [`phase-3/labs/vector-values.yaml`](phase-3/labs/vector-values.yaml).
-3. Verify the path with the four commands on slide 23.
+3. Smoke-test Loki with the five steps on slide 23.
 4. Optional, for teaching internals: the raw equivalents in
    [`phase-3/labs/raw/manual/`](phase-3/labs/raw/manual/) — a hand-written
-   Loki StatefulSet, a Vector DaemonSet with explicit RBAC and hostPath, and
-   a JSON log generator pod.
+   Loki StatefulSet, a single Vector Deployment with explicit RBAC and
+   hostPath, and a JSON log generator pod.
 5. Complete the assignments in [`phase-3/tasks/README.md`](phase-3/tasks/README.md) order.
 
 The workshop pins `grafana/loki` chart `6.30.1` and `vector` chart `0.45.0`

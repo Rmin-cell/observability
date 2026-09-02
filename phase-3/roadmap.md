@@ -43,8 +43,11 @@ job with a general pipeline you'll reuse for every other destination."
 **8 · Vector mental model** — sources → transforms → sinks. This is the mental
 model of the whole day. Draw it with your hands every time.
 
-**9 · Vector architecture** — tail + checkpoint; API used only for pod
-metadata, cached; skips its own logs. Each pipeline node = one job.
+**9 · Vector architecture** — three stages, each with a what and a why:
+source = one glob finds every pod; transform = labels decided at push, not
+at query time; sink = one protocol to debug. Scaling note: one pod reads one
+node's directory — `role: Agent` turns this into a DaemonSet when nodes
+multiply.
 
 **10 · What the agent needs** — hostPath, RBAC, data dir. Say the security
 line: "If a collector asks for secrets or exec, ask why."
@@ -60,8 +63,9 @@ index is tiny; chunks are compressed lines in a store. "You pay for labels,
 not for lines."
 
 **12 · Loki architecture** — walk the write path left to right, then the read
-path right to left. Each component gets one verb: route, hold, flush, fetch,
-delete.
+path right to left. Each component gets a what and a why: distributor routes
+and rejects bad labels; ingester holds + WAL so accepted lines survive a
+restart; querier reads only matching chunks; compactor makes retention real.
 
 **13 · Golden rule** — Good labels: namespace, app, level. Label bombs:
 user_id, trace_id. Tell the cardinality-bomb story from homework 2 now — it
@@ -107,8 +111,10 @@ source → transform → sink → distributor → ingester → querier.
 **22 · Complete flow** — after task 1, students re-draw it themselves. Same
 diagram as slide 2's symmetry promise.
 
-**23 · Prove the path** — the four verification commands. "Step 1 and 2 are
-the same bytes" is the demo of the day. Run it live.
+**23 · Smoke-test Loki** — five steps, run live: ready, labels, push one line
+by hand with curl, read it back, datasource check in Grafana. Point out that
+step 03 is the exact API Vector automates — students learn the contract
+before the collector hides it.
 
 ---
 

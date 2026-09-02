@@ -1,9 +1,14 @@
-# Vector agent, the manual way — everything slide 10 promises, in objects:
+# Vector, the manual way — one single-file Deployment, not a DaemonSet:
 #
 #   ServiceAccount + ClusterRole + Binding → pod metadata (list/watch only)
-#   DaemonSet   → one collector per node
-#   hostPath    → read /var/log/pods of that node
-#   emptyDir    → checkpoints + disk buffer, wiped with the pod (lab)
+#   Deployment   → ONE collector pod (replicas: 1)
+#   hostPath     → the node's /var/log/pods, mounted read-only
+#   emptyDir     → checkpoints + disk buffer, wiped with the pod (lab)
+#
+# ponytail: this works because the lab cluster has one node. A single
+# collector can only read the log directory it is mounted from — when the
+# cluster grows to many nodes, switch to role: Agent (DaemonSet, one pod
+# per node) or ship to an Aggregator.
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -16,7 +21,7 @@ kind: ClusterRole
 metadata:
   name: vector-metadata
 rules:
-  # metadata only — the agent never reads secrets or execs into pods
+  # metadata only — the collector never reads secrets or execs into pods
   - apiGroups: [""]
     resources: ["pods", "namespaces"]
     verbs: ["get", "list", "watch"]
@@ -46,7 +51,7 @@ data:
     sources:
       k8s_logs:
         type: kubernetes_logs
-        # same node's files only — via the /var/log/pods hostPath below
+        # the node's files only — via the /var/log/pods hostPath below
         exclude_paths_glob: ["/var/log/pods/**vector**"]
 
     transforms:
@@ -77,13 +82,14 @@ data:
         out_of_order_action: accept
 ---
 apiVersion: apps/v1
-kind: DaemonSet
+kind: Deployment
 metadata:
   name: vector
   namespace: monitoring
   labels:
     app: vector
 spec:
+  replicas: 1              # a single collector for the whole lab cluster
   selector:
     matchLabels:
       app: vector
