@@ -36,6 +36,7 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: vector
+    namespace: monitoring-system
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -45,11 +46,13 @@ data:
   vector.yaml: |
     data_dir: /vector-data-dir
 
+    api:
+      enabled: true
+      address: 0.0.0.0:8686
+
     sources:
       k8s_logs:
         type: kubernetes_logs
-        # the node's files only — via the /var/log/pods hostPath below
-        exclude_paths_glob: ["/var/log/pods/**vector**"]
 
     transforms:
       default_labels:
@@ -69,7 +72,7 @@ data:
       loki:
         type: loki
         inputs: [keep_body_intact]
-        endpoint: http://loki.monitoring.svc:3100
+        endpoint: http://loki:3100
         encoding:
           codec: json
         labels:
@@ -82,7 +85,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: vector
-  namespace: monitoring
   labels:
     app: vector
 spec:
@@ -98,8 +100,13 @@ spec:
       serviceAccountName: vector
       containers:
         - name: vector
-          image: timberio/vector:0.45.0-debian
+          image: hub.hamdocker.ir/timberio/vector:0.45.0-debian
           args: ["--config", "/etc/vector/vector.yaml"]
+          env:
+            - name: VECTOR_SELF_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
           ports:
             - containerPort: 8686      # internal metrics endpoint (slide 23)
               name: metrics
@@ -110,6 +117,12 @@ spec:
               mountPath: /vector-data-dir
             - name: varlogpods
               mountPath: /var/log/pods
+              readOnly: true
+            # /var/log/pods/*/0.log are symlinks into the container runtime's
+            # log dir — without this mount every log file is a broken symlink
+            # (ponytail: docker driver path; containerd clusters use /var/lib/containerd)
+            - name: dockerlogs
+              mountPath: /var/lib/docker/containers
               readOnly: true
           resources:
             requests:
@@ -124,4 +137,8 @@ spec:
         - name: varlogpods
           hostPath:
             path: /var/log/pods
+            type: Directory
+        - name: dockerlogs
+          hostPath:
+            path: /var/lib/docker/containers
             type: Directory

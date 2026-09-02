@@ -6,14 +6,13 @@ apiVersion: v1
 kind: Pod
 metadata:
   name: log-generator
-  namespace: hamamooz
   labels:
     app: log-generator
 spec:
   restartPolicy: Never
   containers:
     - name: generator
-      image: busybox:1.36
+      image: hub.hamdocker.ir/busybox:1.36
       command: ["/bin/sh", "-c"]
       args:
         - |
