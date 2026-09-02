@@ -108,8 +108,9 @@ failure is the namespace not existing or a stale phase-2 release.
 **21 · Live task 1** — deploy + component map. Acceptance: the spoken map
 source → transform → sink → distributor → ingester → querier.
 
-**22 · Complete flow** — after task 1, students re-draw it themselves. Same
-diagram as slide 2's symmetry promise.
+**22 · The push contract** — show the exact JSON Vector POSTs: stream =
+label set, values = [epoch-nanoseconds, raw line]. Students can now name
+every field before seeing it automated.
 
 **23 · Smoke-test Loki** — five steps, run live: ready, labels, push one line
 by hand with curl, read it back, datasource check in Grafana. Point out that

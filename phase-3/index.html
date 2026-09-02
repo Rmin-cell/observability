@@ -177,29 +177,33 @@
     </section>
 
     <section class="slide wide" id="slide-12" role="group" aria-roledescription="slide" aria-label="12 of 31">
-      <p class="eyebrow">Loki architecture</p>
-      <h2>Two paths: write side and read side</h2>
-      <p class="lede muted">Write path</p>
-      <div class="pipeline" aria-label="Loki write path">
-        <div class="node">Vector push<br><span class="muted">/loki/api/v1/push</span></div><span class="arrow">→</span>
-        <div class="node"><strong>Distributor</strong><br>validate · route</div><span class="arrow">→</span>
-        <div class="node"><strong>Ingester</strong><br>build chunk<br><span class="muted">WAL first</span></div><span class="arrow">→</span>
-        <div class="node">object store<br><span class="muted">chunks + index</span></div>
-      </div>
-      <p class="lede muted rule">Read path</p>
-      <div class="pipeline" aria-label="Loki read path">
-        <div class="node">Grafana<br><span class="muted">LogQL</span></div><span class="arrow">→</span>
-        <div class="node"><strong>Query frontend</strong><br>split by time</div><span class="arrow">→</span>
-        <div class="node"><strong>Querier</strong><br>index → chunks</div><span class="arrow">←</span>
-        <div class="node">store + ingester<br><span class="muted">recent chunks live here</span></div>
+      <p class="eyebrow">Loki core</p>
+      <h2>What is what, and why it is there</h2>
+      <div class="arch" aria-label="Loki core architecture">
+        <div class="arch-row">
+          <span class="arch-row-label">write</span>
+          <div class="arch-node"><strong>Vector</strong><span>kubernetes_logs → remap → loki sink</span></div>
+          <span class="arch-arrow">→</span>
+          <div class="arch-node"><strong>Distributor</strong><span>validates labels · routes by stream hash</span><em>why: one entry point, bad labels rejected here</em></div>
+          <span class="arch-arrow">→</span>
+          <div class="arch-node"><strong>Ingester</strong><span>builds chunks · WAL on disk first</span><em>why: an accepted line survives a restart</em></div>
+          <span class="arch-arrow">→</span>
+          <div class="arch-node arch-store"><strong>Object store</strong><span>chunks + tiny index</span><em>why: durable, cheap, shared by read + write</em></div>
+        </div>
+        <div class="arch-row">
+          <span class="arch-row-label">read</span>
+          <div class="arch-node"><strong>Grafana</strong><span>LogQL query</span></div>
+          <span class="arch-arrow">→</span>
+          <div class="arch-node"><strong>Querier</strong><span>selector → index → matching chunks only</span><em>why: never scans lines the selector did not pick</em></div>
+          <span class="arch-arrow">←</span>
+          <div class="arch-node arch-store"><strong>Store + Compactor</strong><span>reads chunks · deletes expired</span><em>why: without the compactor, storage only grows</em></div>
+        </div>
       </div>
       <div class="columns rule">
-        <div><h3>Write side · what</h3><ul class="big-list"><li><span class="term">Distributor</span>—validates labels, routes by stream hash</li><li><span class="term">Ingester</span>—builds chunks in memory, WAL on disk, flushes when full or old</li></ul></div>
-        <div><h3>Write side · why</h3><ul class="big-list"><li>Distributor: one entry point, rejects bad labels before they enter</li><li>Ingester: WAL means an accepted line survives a restart; flush moves it to cheap storage</li></ul></div>
-        <div><h3>Read side · what</h3><ul class="big-list"><li><span class="term">Querier</span>—index says which streams match, reads only those chunks</li><li><span class="term">Compactor</span>—deletes expired chunks</li></ul></div>
-        <div><h3>Read side · why</h3><ul class="big-list"><li>Querier: never scans lines the selector did not pick</li><li>Compactor: retention must run somewhere—without it, storage only grows</li></ul></div>
+        <div><h3>One process in the lab</h3><p class="lede">SingleBinary mode: distributor, ingester, querier, and compactor are functions inside <span class="term">loki-0</span>—the diagram maps to processes, not pods.</p></div>
+        <div><h3>Scale = more pods, same roles</h3><p class="lede">Simple-scalable mode runs the same five roles as separate write, read, and backend deployments. Nothing else in this diagram changes.</p></div>
       </div>
-      <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/get-started/labels/">Loki components</a></aside>
+      <aside class="sources">Source: <a href="https://grafana.com/docs/loki/latest/get-started/components/">Loki components</a></aside>
     </section>
 
     <section class="slide" id="slide-13" role="group" aria-roledescription="slide" aria-label="13 of 31">
@@ -409,22 +413,31 @@ kubectl get pods -n monitoring -o wide</code></pre></div>
     </section>
 
     <section class="slide wide" id="slide-22" role="group" aria-roledescription="slide" aria-label="22 of 31">
-      <p class="eyebrow">The complete logs flow</p>
-      <h2>From a container’s stdout to a Grafana panel</h2>
-      <div class="pipeline" aria-label="Complete logs pipeline">
-        <div class="node">your app<br><span class="muted">writes stdout/stderr</span></div><span class="arrow">→</span>
-        <div class="node">runtime<br><span class="muted">/var/log/pods/.../0.log</span></div><span class="arrow">→</span>
-        <div class="node"><strong>Vector</strong><br>tail · VRL · push</div><span class="arrow">→</span>
-        <div class="node"><strong>Loki</strong><br>distributor · ingester</div><span class="arrow">→</span>
-        <div class="node">chunks<br><span class="muted">filesystem store</span></div><span class="arrow">→</span>
-        <div class="node"><strong>Grafana</strong><br>LogQL query</div>
+      <p class="eyebrow">The push contract</p>
+      <h2>How Vector sends to Loki</h2>
+      <div class="pipeline" aria-label="Vector to Loki push path">
+        <div class="node"><strong>Vector sink</strong><br><span class="muted">batches lines · labels on</span></div><span class="arrow">→</span>
+        <div class="node"><strong>POST /loki/api/v1/push</strong><br><span class="muted">one HTTP call per flush</span></div><span class="arrow">→</span>
+        <div class="node"><strong>Stream</strong><br><span class="muted">label set + lines</span></div>
       </div>
-      <div class="flow-copy rule">
-        <p><span>01</span>The app only writes to stdout—the runtime does the rest.</p>
-        <p><span>02</span>Vector tails files on its own node; it never leaves the node to read logs.</p>
-        <p><span>03</span>Loki groups lines by label set and flushes chunks to disk.</p>
-        <p><span>04</span>Every query walks selector → index → chunks—never a full scan.</p>
-      </div>
+      <div class="code-wrap"><pre data-copy><code># The whole Vector → Loki contract: one JSON document.
+# Each stream object = one label set = one stream in the index.
+POST /loki/api/v1/push    Content-Type: application/json
+
+{
+  "streams": [{
+    "stream": {                          # ← the label set, decided in Vector
+      "namespace": "hamamooz",
+      "app": "web",
+      "pod": "web-7d9f8b6c4-xk2mz"
+    },
+    "values": [                          # ← [epoch nanoseconds, raw line]
+      ["1718012345000000000", "level=info msg=\"GET /api/items 200\""],
+      ["1718012346000000000", "level=error msg=\"db timeout\""]
+    ]
+  }]
+}</code></pre></div>
+      <p class="lede rule">The same call you will make by hand on slide 23—Vector just writes it for you, batched, on every flush.</p>
     </section>
 
     <section class="slide" id="slide-23" role="group" aria-roledescription="slide" aria-label="23 of 31">
