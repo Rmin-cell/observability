@@ -139,7 +139,7 @@ data:
           .namespace = .kubernetes.pod_namespace
           .pod       = .kubernetes.pod_name
           .app       = .kubernetes.pod_labels.app
-
+          .armin     = "gher bede bia"
       # stage 2: delete .kubernetes AFTER stage 1 consumed it. Two transforms
       # because the label fields must survive this one deleting the source.
       # Why delete at all: .kubernetes carries every pod label + annotation
